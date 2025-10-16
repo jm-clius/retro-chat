@@ -4,9 +4,9 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/waku-sdk-local.js',
   // External dependencies - will be cached when first loaded
   'https://cdn.jsdelivr.net/npm/protobufjs@7.5.3/dist/protobuf.min.js',
-  'https://unpkg.com/@waku/sdk@0.0.35-67a7287.0/bundle/index.js',
   'https://fonts.googleapis.com/css2?family=Share+Tech+Mono:wght@400&display=swap'
 ];
 

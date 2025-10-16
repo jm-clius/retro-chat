@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.json">
   
   <!-- PWA Meta Tags -->
-  <meta name="theme-color" content="#00ff00">
+  <meta name="theme-color" content="#ff6600">
   <meta name="background-color" content="#000000">
   <meta name="display" content="standalone">
   <meta name="orientation" content="portrait-primary">
@@ -50,8 +50,8 @@
     }
 
     .header {
-      background: #001100;
-      border-bottom: 2px solid #00ff00;
+      background: #110500;
+      border-bottom: 2px solid #ff6600;
       padding: 10px 20px;
       display: flex;
       justify-content: space-between;
@@ -64,8 +64,18 @@
 
     .title {
       font-size: 18px;
-      color: #00ff00;
-      text-shadow: 0 0 10px #00ff00;
+      color: #ff6600;
+      text-shadow: 0 0 10px #ff6600;
+    }
+
+    .title-badge {
+      color: #ffaa00;
+      font-size: 10px;
+      margin-left: 8px;
+      padding: 2px 6px;
+      border: 1px solid #ffaa00;
+      border-radius: 3px;
+      vertical-align: middle;
     }
 
     .user-info {
@@ -948,7 +958,7 @@
 </head>
 <body>
 <div class="header">
-  <div class="title">RetroChat</div>
+  <div class="title">RetroChat <span class="title-badge">SDS-R DEMO</span></div>
   <div class="user-info">
     <input type="text" class="nickname-input" placeholder="Enter nickname..." value="">
     <button class="notification-button" id="notificationButton" title="Enable notifications">🔔</button>
@@ -968,7 +978,9 @@
     <button class="system-window-toggle" id="systemToggle">−</button>
   </div>
   <div class="system-window-content" id="systemContent">
-    <div class="system-window-message">Welcome to RetroChat! Connecting to Waku network...</div>
+    <div class="system-window-message">Welcome to RetroChat SDS-R Demo!</div>
+    <div class="system-window-message">This demo showcases Scalable Data Sync - Repair</div>
+    <div class="system-window-message">SDS-R Mode: Active (no store queries, repair-only)</div>
   </div>
 </div>
 
@@ -1004,7 +1016,7 @@
     createLightNode,
     ReliableChannel,
     HealthStatus,
-  } from 'https://unpkg.com/@waku/sdk@latest/bundle/index.js';
+  } from './waku-sdk-local.js';
 
   // Define protobuf schema
   const protoSchema = `
@@ -1022,7 +1034,7 @@
   class RetroIRC {
     constructor() {
       this.node = null;
-      this.contentTopic = '/toy-chat/2/huilong/proto';
+      this.contentTopic = '/sds-r-demo/1/retrochat/proto';
       this.nickname = this.loadNickname();
       this.Chat2Message = null;
       this.hasShownConnectedMessage = false; // Track if we've shown the initial connection message
@@ -1803,7 +1815,53 @@
 
         const encoder = this.node.createEncoder({contentTopic: this.contentTopic});
         const decoder = this.node.createDecoder({contentTopic: this.contentTopic});
-        this.reliableChannel = await ReliableChannel.create(this.node, "retro-chat-channel", this.nickname, encoder, decoder)
+
+        // Create ReliableChannel in SDS-R only mode (no store queries)
+        // with FAST sync configuration for demo purposes
+        this.addSystemMessage('Creating ReliableChannel with retrievalStrategy: "sds-r-only"');
+        this.addSystemMessage('This means NO store queries - only peer-to-peer repair!');
+        this.addSystemMessage('⚡ Using FAST sync configuration for demo');
+
+        const fastSyncOptions = {
+          retrievalStrategy: "sds-r-only",
+
+          // SYNC: Share causal history every 3 seconds instead of 30
+          syncMinIntervalMs: 3 * 1000,
+
+          // SWEEP: Check for delivered/lost messages every 1 second instead of 5
+          sweepInBufIntervalMs: 1 * 1000,
+
+          // RETRY: Retry unacknowledged messages every 10 seconds instead of 30
+          retryIntervalMs: 10 * 1000,
+
+          // PROCESSING: Minimal delay between processing tasks
+          processTaskMinElapseMs: 500,
+
+          // SDS-R REPAIR TIMING: Much more aggressive
+          repairConfig: {
+            // T_req range: When to REQUEST repairs for missing messages
+            // Random delay between tMin and tMax after detecting missing msg
+            tMin: 1000,      // Request repairs after 1-5 seconds (was 30-120s)
+            tMax: 5000,
+
+            // T_resp: When to RESPOND to repair requests (max delay)
+            // Note: Actual send happens on next sweep (hardcoded 10s interval)
+            // So effective response time is: [0, tMax] + up to 10s sweep delay
+
+            numResponseGroups: 1,     // All peers help with repairs
+            bufferSize: 1000,         // Keep 1000 messages for repairs
+            enabled: true
+          }
+        };
+
+        this.reliableChannel = await ReliableChannel.create(
+          this.node,
+          "sds-r-demo-channel",
+          this.nickname,
+          encoder,
+          decoder,
+          fastSyncOptions
+        )
 
         // Set up event listeners for connection state changes
         this.setupWakuEventListeners();
@@ -1820,17 +1878,62 @@
 
         // Subscribe to sent events
         this.reliableChannel.addEventListener("message-sent", (event) => {
-          this.addSystemMessage(`Message sent: ${event.detail.toString().substring(0, 12)}...`);
+          this.addSystemMessage(`✓ Message sent: ${event.detail.toString().substring(0, 12)}...`);
         })
 
         // Subscribe to sent events
         this.reliableChannel.messageChannel.addEventListener("sds:out:sync-sent", (event) => {
-          this.addSystemMessage(`Sync Message sent with history: ${event.detail.causalHistory.map((ch) => ch.messageId.toString().substring(0, 12))}...`);
+          const historyPreview = event.detail.causalHistory.slice(0, 3).map((ch) => ch.messageId.toString().substring(0, 8)).join(', ');
+          const moreCount = event.detail.causalHistory.length > 3 ? ` +${event.detail.causalHistory.length - 3} more` : '';
+          this.addSystemMessage(`📤 Sync sent with history: [${historyPreview}${moreCount}]`);
         })
 
         // Subscribe to InMessageMissing events
         this.reliableChannel.messageChannel.addEventListener("sds:in:message-missing", (event) => {
           this.handleMissingMessages(event.detail);
+        })
+
+        // ===== SDS-R REPAIR EVENT LISTENERS =====
+        // These events showcase the repair functionality
+
+        // When we queue a repair request (we detected missing messages)
+        this.reliableChannel.messageChannel.addEventListener("RepairRequestQueued", (event) => {
+          const messageId = event.detail?.messageId ? this.bytesToHex(event.detail.messageId).substring(0, 8) : 'unknown';
+          const tReq = event.detail?.tReq;
+          this.addSystemMessage(`🔍 SDS-R: Repair request queued for [${messageId}] (T_req=${tReq})`);
+        })
+
+        // When we send a repair request to peers
+        this.reliableChannel.messageChannel.addEventListener("sds:repair:request-sent", (event) => {
+          const messageIds = event.detail?.messageIds || [];
+          const count = messageIds.length;
+          const preview = messageIds.slice(0, 2).map(id => this.bytesToHex(id).substring(0, 8)).join(', ');
+          const moreCount = count > 2 ? ` +${count - 2} more` : '';
+          this.addSystemMessage(`📡 SDS-R: Sent repair request for ${count} message(s) [${preview}${moreCount}]`);
+        })
+
+        // When we receive a repair request from another peer
+        this.reliableChannel.messageChannel.addEventListener("sds:repair:request-received", (event) => {
+          const messageIds = event.detail?.messageIds || [];
+          const fromSender = event.detail?.fromSenderId || 'unknown';
+          const count = messageIds.length;
+          const preview = messageIds.slice(0, 2).map(id => this.bytesToHex(id).substring(0, 8)).join(', ');
+          const moreCount = count > 2 ? ` +${count - 2} more` : '';
+          this.addSystemMessage(`📥 SDS-R: Peer ${fromSender.substring(0, 8)}... requested ${count} repair(s) [${preview}${moreCount}]`);
+        })
+
+        // When we queue a repair response (we're helping a peer)
+        this.reliableChannel.messageChannel.addEventListener("RepairResponseQueued", (event) => {
+          const messageId = event.detail?.messageId ? this.bytesToHex(event.detail.messageId).substring(0, 8) : 'unknown';
+          const tResp = event.detail?.tResp;
+          this.addSystemMessage(`📦 SDS-R: Response queued for [${messageId}] (T_resp=${tResp})`);
+        })
+
+        // When we send repair responses to help a peer
+        this.reliableChannel.messageChannel.addEventListener("sds:repair:response-sent", (event) => {
+          const messageId = event.detail?.messageId;
+          const idPreview = messageId ? this.bytesToHex(messageId).substring(0, 8) : 'unknown';
+          this.addSystemMessage(`✅ SDS-R: Sent repair message [${idPreview}] to peer`);
         })
 
         this.messageInput.disabled = false;
