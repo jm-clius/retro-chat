@@ -1824,6 +1824,7 @@
 
         const fastSyncOptions = {
           retrievalStrategy: "sds-r-only",
+          queryOnConnect: false,  // Disable Store queries entirely - SDS-R repair only!
 
           // SYNC: Share causal history every 3 seconds instead of 30
           syncMinIntervalMs: 3 * 1000,
