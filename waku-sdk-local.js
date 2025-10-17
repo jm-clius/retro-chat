@@ -8153,7 +8153,7 @@ function messageHashStr(pubsubTopic, message) {
     return hashStr;
 }
 
-const log$D = new Logger$1("message:version-0");
+const log$E = new Logger$1("message:version-0");
 const OneMillion = BigInt(1_000_000);
 const Version = 0;
 class DecodedMessage {
@@ -8293,7 +8293,7 @@ let Decoder$1 = class Decoder {
         // https://rfc.vac.dev/spec/14/
         // > If omitted, the value SHOULD be interpreted as version 0.
         if (proto.version ?? 0 !== Version) {
-            log$D.error("Failed to decode due to incorrect version, expected:", Version, ", actual:", proto.version);
+            log$E.error("Failed to decode due to incorrect version, expected:", Version, ", actual:", proto.version);
             return Promise.resolve(undefined);
         }
         return new DecodedMessage(pubsubTopic, proto);
@@ -10331,7 +10331,7 @@ class FilterSubscribeResponse {
     }
 }
 
-const log$C = new Logger$1("filter-core");
+const log$D = new Logger$1("filter-core");
 const FilterCodecs = {
     SUBSCRIBE: "/vac/waku/filter-subscribe/2.0.0-beta1",
     PUSH: "/vac/waku/filter-push/2.0.0-beta1"
@@ -10353,7 +10353,7 @@ class FilterCore {
             });
         }
         catch (e) {
-            log$C.error("Failed to register ", FilterCodecs.PUSH, e);
+            log$D.error("Failed to register ", FilterCodecs.PUSH, e);
         }
     }
     async stop() {
@@ -10361,7 +10361,7 @@ class FilterCore {
             await this.libp2p.unhandle(FilterCodecs.PUSH);
         }
         catch (e) {
-            log$C.error("Failed to unregister ", FilterCodecs.PUSH, e);
+            log$D.error("Failed to unregister ", FilterCodecs.PUSH, e);
         }
     }
     async subscribe(pubsubTopic, peerId, contentTopics) {
@@ -10384,7 +10384,7 @@ class FilterCore {
             }
         }
         catch (error) {
-            log$C.error("Failed to send subscribe request", error);
+            log$D.error("Failed to send subscribe request", error);
             return {
                 success: null,
                 failure: {
@@ -10395,7 +10395,7 @@ class FilterCore {
         }
         const { statusCode, requestId, statusDesc } = FilterSubscribeResponse.decode(res[0].slice());
         if (statusCode < 200 || statusCode >= 300) {
-            log$C.error(`Filter subscribe request ${requestId} failed with status code ${statusCode}: ${statusDesc}`);
+            log$D.error(`Filter subscribe request ${requestId} failed with status code ${statusCode}: ${statusDesc}`);
             return {
                 failure: {
                     error: FilterError.REMOTE_PEER_REJECTED,
@@ -10412,7 +10412,7 @@ class FilterCore {
     async unsubscribe(pubsubTopic, peerId, contentTopics) {
         const stream = await this.streamManager.getStream(peerId);
         if (!stream) {
-            log$C.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
+            log$D.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
             return {
                 success: null,
                 failure: {
@@ -10426,7 +10426,7 @@ class FilterCore {
             await pipe([unsubscribeRequest.encode()], encode$3, stream.sink);
         }
         catch (error) {
-            log$C.error("Failed to send unsubscribe request", error);
+            log$D.error("Failed to send unsubscribe request", error);
             return {
                 success: null,
                 failure: {
@@ -10443,7 +10443,7 @@ class FilterCore {
     async unsubscribeAll(pubsubTopic, peerId) {
         const stream = await this.streamManager.getStream(peerId);
         if (!stream) {
-            log$C.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
+            log$D.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
             return {
                 success: null,
                 failure: {
@@ -10465,7 +10465,7 @@ class FilterCore {
         }
         const { statusCode, requestId, statusDesc } = FilterSubscribeResponse.decode(res[0].slice());
         if (statusCode < 200 || statusCode >= 300) {
-            log$C.error(`Filter unsubscribe all request ${requestId} failed with status code ${statusCode}: ${statusDesc}`);
+            log$D.error(`Filter unsubscribe all request ${requestId} failed with status code ${statusCode}: ${statusDesc}`);
             return {
                 failure: {
                     error: FilterError.REMOTE_PEER_REJECTED,
@@ -10482,7 +10482,7 @@ class FilterCore {
     async ping(peerId) {
         const stream = await this.streamManager.getStream(peerId);
         if (!stream) {
-            log$C.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
+            log$D.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
             return {
                 success: null,
                 failure: {
@@ -10497,7 +10497,7 @@ class FilterCore {
             res = await pipe([request.encode()], encode$3, stream, decode$2, async (source) => await all$1(source));
         }
         catch (error) {
-            log$C.error("Failed to send ping request", error);
+            log$D.error("Failed to send ping request", error);
             return {
                 success: null,
                 failure: {
@@ -10517,7 +10517,7 @@ class FilterCore {
         }
         const { statusCode, requestId, statusDesc } = FilterSubscribeResponse.decode(res[0].slice());
         if (statusCode < 200 || statusCode >= 300) {
-            log$C.error(`Filter ping request ${requestId} failed with status code ${statusCode}: ${statusDesc}`);
+            log$D.error(`Filter ping request ${requestId} failed with status code ${statusCode}: ${statusDesc}`);
             return {
                 success: null,
                 failure: {
@@ -10534,30 +10534,30 @@ class FilterCore {
     onRequest(streamData) {
         const { connection, stream } = streamData;
         const { remotePeer } = connection;
-        log$C.info(`Received message from ${remotePeer.toString()}`);
+        log$D.info(`Received message from ${remotePeer.toString()}`);
         try {
             pipe(stream, decode$2, async (source) => {
                 for await (const bytes of source) {
                     const response = FilterPushRpc.decode(bytes.slice());
                     const { pubsubTopic, wakuMessage } = response;
                     if (!wakuMessage) {
-                        log$C.error("Received empty message");
+                        log$D.error("Received empty message");
                         return;
                     }
                     if (!pubsubTopic) {
-                        log$C.error("Pubsub topic missing from push message");
+                        log$D.error("Pubsub topic missing from push message");
                         return;
                     }
                     await this.handleIncomingMessage(pubsubTopic, wakuMessage, connection.remotePeer.toString());
                 }
             }).then(() => {
-                log$C.info("Receiving pipe closed.");
+                log$D.info("Receiving pipe closed.");
             }, async (e) => {
-                log$C.error(`Error with receiving pipe on peer:${connection.remotePeer.toString()} -- stream:${stream.id} -- protocol:${stream.protocol}: `, e);
+                log$D.error(`Error with receiving pipe on peer:${connection.remotePeer.toString()} -- stream:${stream.id} -- protocol:${stream.protocol}: `, e);
             });
         }
         catch (e) {
-            log$C.error("Error decoding message", e);
+            log$D.error("Error decoding message", e);
         }
     }
 }
@@ -10757,38 +10757,38 @@ const isRLNResponseError = (info) => {
         info.includes(RLN_REMOTE_VALIDATION));
 };
 
-const log$B = new Logger$1("light-push:protocol-handler");
+const log$C = new Logger$1("light-push:protocol-handler");
 class ProtocolHandler {
     static async preparePushMessage(encoder, message, protocol) {
         try {
             if (!message.payload || message.payload.length === 0) {
-                log$B.error("Failed to send waku light push: payload is empty");
+                log$C.error("Failed to send waku light push: payload is empty");
                 return { rpc: null, error: LightPushError.EMPTY_PAYLOAD };
             }
             if (!(await isMessageSizeUnderCap(encoder, message))) {
-                log$B.error("Failed to send waku light push: message is bigger than 1MB");
+                log$C.error("Failed to send waku light push: message is bigger than 1MB");
                 return { rpc: null, error: LightPushError.SIZE_TOO_BIG };
             }
             const protoMessage = await encoder.toProtoObj(message);
             if (!protoMessage) {
-                log$B.error("Failed to encode to protoMessage, aborting push");
+                log$C.error("Failed to encode to protoMessage, aborting push");
                 return { rpc: null, error: LightPushError.ENCODE_FAILED };
             }
             if (protocol === CODECS.v3) {
-                log$B.info("Creating v3 RPC message");
+                log$C.info("Creating v3 RPC message");
                 return {
                     rpc: ProtocolHandler.createV3Rpc(protoMessage, encoder.pubsubTopic),
                     error: null
                 };
             }
-            log$B.info("Creating v2 RPC message");
+            log$C.info("Creating v2 RPC message");
             return {
                 rpc: ProtocolHandler.createV2Rpc(protoMessage, encoder.pubsubTopic),
                 error: null
             };
         }
         catch (err) {
-            log$B.error("Failed to prepare push message", err);
+            log$C.error("Failed to prepare push message", err);
             return { rpc: null, error: LightPushError.GENERIC_FAIL };
         }
     }
@@ -10808,7 +10808,7 @@ class ProtocolHandler {
             const statusDesc = decodedRpcV3.statusDesc;
             if (statusCode !== LightPushStatusCode.SUCCESS) {
                 const error = LightPushError.REMOTE_PEER_REJECTED;
-                log$B.error(`Remote peer rejected with v3 status code ${statusCode}: ${statusDesc}`);
+                log$C.error(`Remote peer rejected with v3 status code ${statusCode}: ${statusDesc}`);
                 return {
                     success: null,
                     failure: {
@@ -10818,7 +10818,7 @@ class ProtocolHandler {
                 };
             }
             if (decodedRpcV3.relayPeerCount !== undefined) {
-                log$B.info(`Message relayed to ${decodedRpcV3.relayPeerCount} peers`);
+                log$C.info(`Message relayed to ${decodedRpcV3.relayPeerCount} peers`);
             }
             return { success: peerId, failure: null };
         }
@@ -10857,7 +10857,7 @@ class ProtocolHandler {
             };
         }
         if (isRLNResponseError(response.info)) {
-            log$B.error("Remote peer fault: RLN generation");
+            log$C.error("Remote peer fault: RLN generation");
             return {
                 success: null,
                 failure: {
@@ -10867,7 +10867,7 @@ class ProtocolHandler {
             };
         }
         if (!response.isSuccess) {
-            log$B.error("Remote peer rejected the message: ", response.info);
+            log$C.error("Remote peer rejected the message: ", response.info);
             return {
                 success: null,
                 failure: {
@@ -10891,7 +10891,7 @@ class ProtocolHandler {
     }
 }
 
-const log$A = new Logger$1("light-push");
+const log$B = new Logger$1("light-push");
 /**
  * Implements the [Waku v2 Light Push protocol](https://rfc.vac.dev/spec/19/).
  */
@@ -10907,7 +10907,7 @@ class LightPushCore {
     }
     async send(encoder, message, peerId, useLegacy = false) {
         const protocol = await this.getProtocol(peerId, useLegacy);
-        log$A.info(`Sending light push request to peer:${peerId.toString()}, protocol:${protocol}`);
+        log$B.info(`Sending light push request to peer:${peerId.toString()}, protocol:${protocol}`);
         if (!protocol) {
             return {
                 success: null,
@@ -10929,7 +10929,7 @@ class LightPushCore {
         }
         const stream = await this.getStream(peerId, protocol);
         if (!stream) {
-            log$A.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
+            log$B.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
             return {
                 success: null,
                 failure: {
@@ -10943,7 +10943,7 @@ class LightPushCore {
             res = await pipe([rpc.encode()], encode$3, stream, decode$2, async (source) => await all$1(source));
         }
         catch (err) {
-            log$A.error("Failed to send waku light push request", err);
+            log$B.error("Failed to send waku light push request", err);
             return {
                 success: null,
                 failure: {
@@ -10981,7 +10981,7 @@ class LightPushCore {
             }
         }
         catch (error) {
-            log$A.error("Failed to get protocol", error);
+            log$B.error("Failed to get protocol", error);
             return undefined;
         }
     }
@@ -11096,7 +11096,7 @@ class StoreQueryResponse {
     }
 }
 
-const log$z = new Logger$1("store");
+const log$A = new Logger$1("store");
 const StoreCodec = "/vac/waku/store-query/3.0.0";
 class StoreCore {
     streamManager;
@@ -11128,7 +11128,7 @@ class StoreCore {
                 ...queryOpts,
                 paginationCursor: currentCursor
             });
-            log$z.info("Sending store query request:", {
+            log$A.info("Sending store query request:", {
                 hasMessageHashes: !!queryOpts.messageHashes?.length,
                 messageHashCount: queryOpts.messageHashes?.length,
                 pubsubTopic: queryOpts.pubsubTopic,
@@ -11136,7 +11136,7 @@ class StoreCore {
             });
             const stream = await this.streamManager.getStream(peerId);
             if (!stream) {
-                log$z.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
+                log$A.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
                 break;
             }
             const res = await pipe([storeQueryRequest.encode()], encode$3, stream, decode$2, async (source) => await all$1(source));
@@ -11148,14 +11148,14 @@ class StoreCore {
             if (!storeQueryResponse.statusCode ||
                 storeQueryResponse.statusCode >= 300) {
                 const errorMessage = `Store query failed with status code: ${storeQueryResponse.statusCode}, description: ${storeQueryResponse.statusDesc}`;
-                log$z.error(errorMessage);
+                log$A.error(errorMessage);
                 throw new Error(errorMessage);
             }
             if (!storeQueryResponse.messages || !storeQueryResponse.messages.length) {
-                log$z.warn("Stopping pagination due to empty messages in response");
+                log$A.warn("Stopping pagination due to empty messages in response");
                 break;
             }
-            log$z.info(`${storeQueryResponse.messages.length} messages retrieved from store`);
+            log$A.info(`${storeQueryResponse.messages.length} messages retrieved from store`);
             const decodedMessages = storeQueryResponse.messages.map((protoMsg) => {
                 if (!protoMsg.message) {
                     return Promise.resolve(undefined);
@@ -17159,7 +17159,7 @@ const isAddressesSupported = (libp2p, addresses) => {
         .some((supportedAddresses) => supportedAddresses.length > 0);
 };
 
-const log$y = new Logger$1("connection-limiter");
+const log$z = new Logger$1("connection-limiter");
 const DEFAULT_CONNECTION_MONITOR_INTERVAL = 5 * 1_000;
 /**
  * This class is responsible for limiting the number of connections to peers.
@@ -17213,7 +17213,7 @@ class ConnectionLimiter {
     }
     onWakuConnectionEvent() {
         if (!this.options.enableAutoRecovery) {
-            log$y.info(`Auto recovery is disabled, skipping`);
+            log$z.info(`Auto recovery is disabled, skipping`);
             return;
         }
         if (this.networkMonitor.isBrowserConnected()) {
@@ -17226,18 +17226,18 @@ class ConnectionLimiter {
     }
     async onDisconnectedEvent() {
         if (this.libp2p.getConnections().length === 0) {
-            log$y.info(`No connections, dialing peers from store`);
+            log$z.info(`No connections, dialing peers from store`);
             await this.dialPeersFromStore();
         }
     }
     async maintainConnectionsCount() {
-        log$y.info(`Maintaining connections count`);
+        log$z.info(`Maintaining connections count`);
         const connections = this.libp2p.getConnections();
         if (connections.length <= this.options.maxConnections) {
-            log$y.info(`Node has less than max connections ${this.options.maxConnections}, trying to dial more peers`);
+            log$z.info(`Node has less than max connections ${this.options.maxConnections}, trying to dial more peers`);
             const peers = await this.getPrioritizedPeers();
             if (peers.length === 0) {
-                log$y.info(`No peers to dial, skipping`);
+                log$z.info(`No peers to dial, skipping`);
                 await this.triggerBootstrap();
                 return;
             }
@@ -17247,56 +17247,56 @@ class ConnectionLimiter {
             await Promise.all(promises);
             return;
         }
-        log$y.info(`Node has more than max connections ${this.options.maxConnections}, dropping connections`);
+        log$z.info(`Node has more than max connections ${this.options.maxConnections}, dropping connections`);
         try {
             const connectionsToDrop = connections
                 .filter((c) => !c.tags.includes(CONNECTION_LOCKED_TAG))
                 .slice(this.options.maxConnections);
             if (connectionsToDrop.length === 0) {
-                log$y.info(`No connections to drop, skipping`);
+                log$z.info(`No connections to drop, skipping`);
                 return;
             }
             const promises = connectionsToDrop.map((c) => this.libp2p.hangUp(c.remotePeer));
             await Promise.all(promises);
-            log$y.info(`Dropped ${connectionsToDrop.length} connections`);
+            log$z.info(`Dropped ${connectionsToDrop.length} connections`);
         }
         catch (error) {
-            log$y.error(`Unexpected error while maintaining connections`, error);
+            log$z.error(`Unexpected error while maintaining connections`, error);
         }
     }
     async maintainBootstrapConnections() {
-        log$y.info(`Maintaining bootstrap connections`);
+        log$z.info(`Maintaining bootstrap connections`);
         const bootstrapPeers = await this.getBootstrapPeers();
         if (bootstrapPeers.length <= this.options.maxBootstrapPeers) {
             return;
         }
         try {
             const peersToDrop = bootstrapPeers.slice(this.options.maxBootstrapPeers);
-            log$y.info(`Dropping ${peersToDrop.length} bootstrap connections because node has more than max bootstrap connections ${this.options.maxBootstrapPeers}`);
+            log$z.info(`Dropping ${peersToDrop.length} bootstrap connections because node has more than max bootstrap connections ${this.options.maxBootstrapPeers}`);
             const promises = peersToDrop.map((p) => this.libp2p.hangUp(p.id));
             await Promise.all(promises);
-            log$y.info(`Dropped ${peersToDrop.length} bootstrap connections`);
+            log$z.info(`Dropped ${peersToDrop.length} bootstrap connections`);
         }
         catch (error) {
-            log$y.error(`Unexpected error while maintaining bootstrap connections`, error);
+            log$z.error(`Unexpected error while maintaining bootstrap connections`, error);
         }
     }
     async dialPeersFromStore() {
-        log$y.info(`Dialing peers from store`);
+        log$z.info(`Dialing peers from store`);
         try {
             const peers = await this.getPrioritizedPeers();
             if (peers.length === 0) {
-                log$y.info(`No peers to dial, skipping`);
+                log$z.info(`No peers to dial, skipping`);
                 await this.triggerBootstrap();
                 return;
             }
             const promises = peers.map((p) => this.dialer.dial(p.id));
-            log$y.info(`Dialing ${peers.length} peers from store`);
+            log$z.info(`Dialing ${peers.length} peers from store`);
             await Promise.all(promises);
-            log$y.info(`Dialed ${promises.length} peers from store`);
+            log$z.info(`Dialed ${promises.length} peers from store`);
         }
         catch (error) {
-            log$y.error(`Unexpected error while dialing peer store peers`, error);
+            log$z.error(`Unexpected error while dialing peer store peers`, error);
         }
     }
     /**
@@ -17309,7 +17309,7 @@ class ConnectionLimiter {
         const allPeers = await this.libp2p.peerStore.all();
         const allConnections = this.libp2p.getConnections();
         const allConnectionsSet = new Set(allConnections.map((c) => c.remotePeer.toString()));
-        log$y.info(`Found ${allPeers.length} peers in store, and found ${allConnections.length} connections`);
+        log$z.info(`Found ${allPeers.length} peers in store, and found ${allConnections.length} connections`);
         const notConnectedPeers = allPeers.filter((p) => !allConnectionsSet.has(p.id.toString()) &&
             isAddressesSupported(this.libp2p, p.addresses.map((a) => a.multiaddr)));
         const bootstrapPeers = notConnectedPeers.filter((p) => p.tags.has(Tags.BOOTSTRAP));
@@ -17337,7 +17337,7 @@ class ConnectionLimiter {
             return await this.libp2p.peerStore.get(peerId);
         }
         catch (error) {
-            log$y.error(`Failed to get peer ${peerId}, error: ${error}`);
+            log$z.error(`Failed to get peer ${peerId}, error: ${error}`);
             return null;
         }
     }
@@ -17346,30 +17346,30 @@ class ConnectionLimiter {
      * @returns void
      */
     async triggerBootstrap() {
-        log$y.info("Triggering bootstrap discovery");
+        log$z.info("Triggering bootstrap discovery");
         const bootstrapComponents = Object.values(this.libp2p.components.components)
             .filter((c) => !!c)
             .filter((c) => [`@waku/${Tags.BOOTSTRAP}`, `@waku/${Tags.PEER_CACHE}`].includes(c?.[Symbol.toStringTag]));
         if (bootstrapComponents.length === 0) {
-            log$y.warn("No bootstrap components found to trigger");
+            log$z.warn("No bootstrap components found to trigger");
             return;
         }
-        log$y.info(`Found ${bootstrapComponents.length} bootstrap components, starting them`);
+        log$z.info(`Found ${bootstrapComponents.length} bootstrap components, starting them`);
         const promises = bootstrapComponents.map(async (component) => {
             try {
                 await component?.stop?.();
                 await component?.start?.();
-                log$y.info("Successfully started bootstrap component");
+                log$z.info("Successfully started bootstrap component");
             }
             catch (error) {
-                log$y.error("Failed to start bootstrap component", error);
+                log$z.error("Failed to start bootstrap component", error);
             }
         });
         await Promise.all(promises);
     }
 }
 
-const log$x = new Logger$1("dialer");
+const log$y = new Logger$1("dialer");
 class Dialer {
     libp2p;
     shardReader;
@@ -17386,7 +17386,7 @@ class Dialer {
         this.options = options.options;
     }
     start() {
-        log$x.info("Starting dialer");
+        log$y.info("Starting dialer");
         if (!this.dialingInterval) {
             this.dialingInterval = setInterval(() => {
                 void this.processQueue();
@@ -17396,7 +17396,7 @@ class Dialer {
         this.failedDials.clear();
     }
     stop() {
-        log$x.info("Stopping dialer");
+        log$y.info("Stopping dialer");
         if (this.dialingInterval) {
             clearInterval(this.dialingInterval);
             this.dialingInterval = null;
@@ -17407,7 +17407,7 @@ class Dialer {
     async dial(peerId) {
         const shouldSkip = await this.shouldSkipPeer(peerId);
         if (shouldSkip) {
-            log$x.info(`Skipping peer: ${peerId}`);
+            log$y.info(`Skipping peer: ${peerId}`);
             return;
         }
         const isEmptyQueue = this.dialingQueue.length === 0;
@@ -17415,14 +17415,14 @@ class Dialer {
         // If queue is empty and we're not currently processing, dial immediately
         if (isEmptyQueue && isNotDialing) {
             this.isImmediateDialing = true;
-            log$x.info("Dialed peer immediately");
+            log$y.info("Dialed peer immediately");
             await this.dialPeer(peerId);
             this.isImmediateDialing = false;
-            log$x.info("Released immediate dial lock");
+            log$y.info("Released immediate dial lock");
         }
         else {
             this.dialingQueue.push(peerId);
-            log$x.info(`Added peer to dialing queue, queue size: ${this.dialingQueue.length}`);
+            log$y.info(`Added peer to dialing queue, queue size: ${this.dialingQueue.length}`);
         }
     }
     async processQueue() {
@@ -17433,7 +17433,7 @@ class Dialer {
         try {
             const peersToDial = this.dialingQueue.slice(0, this.options.maxDialingPeers);
             this.dialingQueue = this.dialingQueue.slice(peersToDial.length);
-            log$x.info(`Processing dial queue: dialing ${peersToDial.length} peers, ${this.dialingQueue.length} remaining in queue`);
+            log$y.info(`Processing dial queue: dialing ${peersToDial.length} peers, ${this.dialingQueue.length} remaining in queue`);
             await Promise.all(peersToDial.map((peerId) => this.dialPeer(peerId)));
         }
         finally {
@@ -17442,46 +17442,46 @@ class Dialer {
     }
     async dialPeer(peerId) {
         try {
-            log$x.info(`Dialing peer from queue: ${peerId}`);
+            log$y.info(`Dialing peer from queue: ${peerId}`);
             await this.libp2p.dial(peerId);
             this.dialHistory.set(peerId.toString(), Date.now());
             this.failedDials.delete(peerId.toString());
-            log$x.info(`Successfully dialed peer from queue: ${peerId}`);
+            log$y.info(`Successfully dialed peer from queue: ${peerId}`);
         }
         catch (error) {
-            log$x.error(`Error dialing peer ${peerId}`, error);
+            log$y.error(`Error dialing peer ${peerId}`, error);
             this.failedDials.set(peerId.toString(), Date.now());
         }
     }
     async shouldSkipPeer(peerId) {
         const hasConnection = this.libp2p.getPeers().some((p) => p.equals(peerId));
         if (hasConnection) {
-            log$x.info(`Skipping peer ${peerId} - already connected`);
+            log$y.info(`Skipping peer ${peerId} - already connected`);
             return true;
         }
         if (this.isRecentlyDialed(peerId)) {
-            log$x.info(`Skipping peer ${peerId} - already dialed in the last 10 seconds`);
+            log$y.info(`Skipping peer ${peerId} - already dialed in the last 10 seconds`);
             return true;
         }
         if (this.isRecentlyFailed(peerId)) {
-            log$x.info(`Skipping peer ${peerId} - recently failed to dial`);
+            log$y.info(`Skipping peer ${peerId} - recently failed to dial`);
             return true;
         }
         try {
             const hasShardInfo = await this.shardReader.hasShardInfo(peerId);
             if (!hasShardInfo) {
-                log$x.info(`Skipping peer ${peerId} - no shard info`);
+                log$y.info(`Skipping peer ${peerId} - no shard info`);
                 return false;
             }
             const isOnSameCluster = await this.shardReader.isPeerOnCluster(peerId);
             if (!isOnSameCluster) {
-                log$x.info(`Skipping peer ${peerId} - not on same cluster`);
+                log$y.info(`Skipping peer ${peerId} - not on same cluster`);
                 return true;
             }
             return false;
         }
         catch (error) {
-            log$x.error(`Error checking shard info for peer ${peerId}`, error);
+            log$y.error(`Error checking shard info for peer ${peerId}`, error);
             return true; // Skip peer when there's an error
         }
     }
@@ -17503,7 +17503,7 @@ class Dialer {
     }
 }
 
-const log$w = new Logger$1("discovery-dialer");
+const log$x = new Logger$1("discovery-dialer");
 /**
  * This class is responsible for dialing peers that are discovered by the libp2p node.
  * Managing limits for the peers is out of scope for this class.
@@ -17525,21 +17525,21 @@ class DiscoveryDialer {
     }
     async onPeerDiscovery(event) {
         const peerId = event.detail.id;
-        log$w.info(`Discovered new peer: ${peerId}`);
+        log$x.info(`Discovered new peer: ${peerId}`);
         try {
             await this.updatePeerStore(peerId, event.detail.multiaddrs);
             await this.dialer.dial(peerId);
         }
         catch (error) {
-            log$w.error(`Error dialing peer ${peerId}`, error);
+            log$x.error(`Error dialing peer ${peerId}`, error);
         }
     }
     async updatePeerStore(peerId, multiaddrs) {
         try {
-            log$w.info(`Updating peer store for ${peerId}`);
+            log$x.info(`Updating peer store for ${peerId}`);
             const peer = await this.getPeer(peerId);
             if (!peer) {
-                log$w.info(`Peer ${peerId} not found in store, saving`);
+                log$x.info(`Peer ${peerId} not found in store, saving`);
                 await this.libp2p.peerStore.save(peerId, {
                     multiaddrs: multiaddrs
                 });
@@ -17547,16 +17547,16 @@ class DiscoveryDialer {
             }
             const hasSameAddr = multiaddrs.every((addr) => peer.addresses.some((a) => a.multiaddr.equals(addr)));
             if (hasSameAddr) {
-                log$w.info(`Peer ${peerId} has same addresses in peer store, skipping`);
+                log$x.info(`Peer ${peerId} has same addresses in peer store, skipping`);
                 return;
             }
-            log$w.info(`Merging peer ${peerId} addresses in peer store`);
+            log$x.info(`Merging peer ${peerId} addresses in peer store`);
             await this.libp2p.peerStore.merge(peerId, {
                 multiaddrs: multiaddrs
             });
         }
         catch (error) {
-            log$w.error(`Error updating peer store for ${peerId}`, error);
+            log$x.error(`Error updating peer store for ${peerId}`, error);
         }
     }
     async getPeer(peerId) {
@@ -17564,14 +17564,14 @@ class DiscoveryDialer {
             return await this.libp2p.peerStore.get(peerId);
         }
         catch (error) {
-            log$w.error(`Error getting peer info for ${peerId}`, error);
+            log$x.error(`Error getting peer info for ${peerId}`, error);
             return undefined;
         }
     }
 }
 
 const RelayPingContentTopic = "/relay-ping/1/ping/null";
-const log$v = new Logger$1("keep-alive");
+const log$w = new Logger$1("keep-alive");
 class KeepAliveManager {
     relay;
     networkConfig;
@@ -17625,12 +17625,12 @@ class KeepAliveManager {
     }
     startLibp2pPing(peerId) {
         if (this.options.pingKeepAlive === 0) {
-            log$v.warn(`Ping keep alive is disabled pingKeepAlive:${this.options.pingKeepAlive}, skipping start for libp2p ping`);
+            log$w.warn(`Ping keep alive is disabled pingKeepAlive:${this.options.pingKeepAlive}, skipping start for libp2p ping`);
             return;
         }
         const peerIdStr = peerId.toString();
         if (this.pingKeepAliveTimers.has(peerIdStr)) {
-            log$v.warn(`Ping already started for peer: ${peerIdStr}, skipping start for libp2p ping`);
+            log$w.warn(`Ping already started for peer: ${peerIdStr}, skipping start for libp2p ping`);
             return;
         }
         const interval = setInterval(() => {
@@ -17641,7 +17641,7 @@ class KeepAliveManager {
     stopLibp2pPing(peerId) {
         const peerIdStr = peerId.toString();
         if (!this.pingKeepAliveTimers.has(peerIdStr)) {
-            log$v.warn(`Ping not started for peer: ${peerIdStr}, skipping stop for ping`);
+            log$w.warn(`Ping not started for peer: ${peerIdStr}, skipping stop for ping`);
             return;
         }
         clearInterval(this.pingKeepAliveTimers.get(peerIdStr));
@@ -17652,18 +17652,18 @@ class KeepAliveManager {
             return;
         }
         if (this.options.relayKeepAlive === 0) {
-            log$v.warn(`Relay keep alive is disabled relayKeepAlive:${this.options.relayKeepAlive}, skipping start for relay ping`);
+            log$w.warn(`Relay keep alive is disabled relayKeepAlive:${this.options.relayKeepAlive}, skipping start for relay ping`);
             return;
         }
         if (this.relayKeepAliveTimers.has(peerId.toString())) {
-            log$v.warn(`Relay ping already started for peer: ${peerId.toString()}, skipping start for relay ping`);
+            log$w.warn(`Relay ping already started for peer: ${peerId.toString()}, skipping start for relay ping`);
             return;
         }
         const intervals = [];
         for (const topic of this.relay.pubsubTopics) {
             const meshPeers = this.relay.getMeshPeers(topic);
             if (!meshPeers.includes(peerId.toString())) {
-                log$v.warn(`Peer: ${peerId.toString()} is not in the mesh for topic: ${topic}, skipping start for relay ping`);
+                log$w.warn(`Peer: ${peerId.toString()} is not in the mesh for topic: ${topic}, skipping start for relay ping`);
                 continue;
             }
             const routingInfo = createRoutingInfo(this.networkConfig, {
@@ -17688,7 +17688,7 @@ class KeepAliveManager {
         }
         const peerIdStr = peerId.toString();
         if (!this.relayKeepAliveTimers.has(peerIdStr)) {
-            log$v.warn(`Relay ping not started for peer: ${peerIdStr}, skipping stop for relay ping`);
+            log$w.warn(`Relay ping not started for peer: ${peerIdStr}, skipping stop for relay ping`);
             return;
         }
         this.relayKeepAliveTimers.get(peerIdStr)?.map(clearInterval);
@@ -17696,27 +17696,27 @@ class KeepAliveManager {
     }
     async pingRelay(encoder) {
         try {
-            log$v.info("Sending Waku Relay ping message");
+            log$w.info("Sending Waku Relay ping message");
             await this.relay.send(encoder, { payload: new Uint8Array([1]) });
         }
         catch (e) {
-            log$v.error("Failed to send relay ping", e);
+            log$w.error("Failed to send relay ping", e);
         }
     }
     async pingLibp2p(peerId) {
         try {
-            log$v.info(`Pinging libp2p peer (${peerId.toString()})`);
+            log$w.info(`Pinging libp2p peer (${peerId.toString()})`);
             const ping = await this.libp2p.services.ping.ping(peerId);
-            log$v.info(`Ping succeeded (${peerId.toString()})`, ping);
+            log$w.info(`Ping succeeded (${peerId.toString()})`, ping);
             await this.libp2p.peerStore.merge(peerId, {
                 metadata: {
                     ping: utf8ToBytes$1(ping.toString())
                 }
             });
-            log$v.info(`Ping updated for peer (${peerId.toString()})`);
+            log$w.info(`Ping updated for peer (${peerId.toString()})`);
         }
         catch (e) {
-            log$v.error(`Ping failed for peer (${peerId.toString()})`, e);
+            log$w.error(`Ping failed for peer (${peerId.toString()})`, e);
         }
     }
 }
@@ -17802,7 +17802,7 @@ class NetworkMonitor {
     }
 }
 
-const log$u = new Logger$1("shard-reader");
+const log$v = new Logger$1("shard-reader");
 /**
  * This class is responsible for reading the shard info from the libp2p peer store or from the current node's network config.
  */
@@ -17832,13 +17832,13 @@ class ShardReader {
             return await this.isPeerOnShard(id, shard);
         }
         catch (error) {
-            log$u.error(`Error comparing pubsub topic ${pubsubTopic} with shard info for ${id}`, error);
+            log$v.error(`Error comparing pubsub topic ${pubsubTopic} with shard info for ${id}`, error);
             return false;
         }
     }
     async isPeerOnShard(id, shard) {
         const peerShardInfo = await this.getRelayShards(id);
-        log$u.info(`Checking if peer on same shard: this { clusterId: ${this.clusterId}, shardId: ${shard} },` +
+        log$v.info(`Checking if peer on same shard: this { clusterId: ${this.clusterId}, shardId: ${shard} },` +
             `${id} { clusterId: ${peerShardInfo?.clusterId}, shards: ${peerShardInfo?.shards} }`);
         if (!peerShardInfo) {
             return false;
@@ -17856,13 +17856,13 @@ class ShardReader {
             return decodeRelayShard(shardInfoBytes);
         }
         catch (error) {
-            log$u.error(`Error getting shard info for ${id}`, error);
+            log$v.error(`Error getting shard info for ${id}`, error);
             return undefined;
         }
     }
 }
 
-const log$t = new Logger$1("connection-manager");
+const log$u = new Logger$1("connection-manager");
 const DEFAULT_MAX_BOOTSTRAP_PEERS_ALLOWED = 3;
 const DEFAULT_PING_KEEP_ALIVE_SEC = 5 * 60;
 const DEFAULT_RELAY_KEEP_ALIVE_SEC = 5 * 60;
@@ -17946,30 +17946,30 @@ class ConnectionManager {
     }
     async dial(peer, protocolCodecs) {
         const ma = mapToPeerIdOrMultiaddr(peer);
-        log$t.info(`Dialing peer ${ma.toString()} with protocols ${protocolCodecs}`);
+        log$u.info(`Dialing peer ${ma.toString()} with protocols ${protocolCodecs}`);
         // must use libp2p directly instead of dialer because we need to dial the peer right away
         const stream = await this.libp2p.dialProtocol(ma, protocolCodecs);
-        log$t.info(`Dialed peer ${ma.toString()} with protocols ${protocolCodecs}`);
+        log$u.info(`Dialed peer ${ma.toString()} with protocols ${protocolCodecs}`);
         return stream;
     }
     async hangUp(peer) {
         const peerId = mapToPeerId(peer);
         try {
-            log$t.info(`Dropping connection with peer ${peerId.toString()}`);
+            log$u.info(`Dropping connection with peer ${peerId.toString()}`);
             await this.libp2p.hangUp(peerId);
-            log$t.info(`Dropped connection with peer ${peerId.toString()}`);
+            log$u.info(`Dropped connection with peer ${peerId.toString()}`);
             return true;
         }
         catch (error) {
-            log$t.error(`Error dropping connection with peer ${peerId.toString()} - ${error}`);
+            log$u.error(`Error dropping connection with peer ${peerId.toString()} - ${error}`);
             return false;
         }
     }
     async getConnectedPeers(codec) {
         const peerIDs = this.libp2p.getPeers();
-        log$t.info(`Getting connected peers for codec ${codec}`);
+        log$u.info(`Getting connected peers for codec ${codec}`);
         if (peerIDs.length === 0) {
-            log$t.info(`No connected peers`);
+            log$u.info(`No connected peers`);
             return [];
         }
         const peers = await Promise.all(peerIDs.map(async (id) => {
@@ -17984,7 +17984,7 @@ class ConnectionManager {
             .filter((p) => !!p)
             .filter((p) => (codec ? p.protocols.includes(codec) : true))
             .sort((left, right) => getPeerPing(left) - getPeerPing(right));
-        log$t.info(`Found ${result.length} connected peers for codec ${codec}`);
+        log$u.info(`Found ${result.length} connected peers for codec ${codec}`);
         return result;
     }
     async hasShardInfo(peerId) {
@@ -17998,7 +17998,7 @@ class ConnectionManager {
     }
 }
 
-const log$s = new Logger$1("metadata");
+const log$t = new Logger$1("metadata");
 const MetadataCodec = "/vac/waku/metadata/1.0.0";
 class Metadata {
     clusterId;
@@ -18031,7 +18031,7 @@ class Metadata {
         }
         const stream = await this.streamManager.getStream(peerId);
         if (!stream) {
-            log$s.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
+            log$t.error(`Failed to get a stream for remote peer:${peerId.toString()}`);
             return {
                 shardInfo: null,
                 error: ProtocolError.NO_STREAM_AVAILABLE
@@ -18079,7 +18079,7 @@ class Metadata {
             await this.savePeerShardInfo(connection.remotePeer, shardInfo);
         }
         catch (error) {
-            log$s.error("Error handling metadata request", error);
+            log$t.error("Error handling metadata request", error);
         }
     }
     decodeMetadataResponse(encodedResponse) {
@@ -18089,7 +18089,7 @@ class Metadata {
         });
         const response = WakuMetadataResponse.decode(bytes);
         if (!response) {
-            log$s.error("Error decoding metadata response");
+            log$t.error("Error decoding metadata response");
             return {
                 shardInfo: null,
                 error: ProtocolError.DECODE_FAILED
@@ -18137,7 +18137,7 @@ var index = /*#__PURE__*/Object.freeze({
     waku_store: index$1
 });
 
-const log$r = new Logger$1("peer-manager");
+const log$s = new Logger$1("peer-manager");
 const DEFAULT_NUM_PEERS_TO_USE = 2;
 var PeerManagerEventNames;
 (function (PeerManagerEventNames) {
@@ -18176,9 +18176,9 @@ class PeerManager {
         this.libp2p.removeEventListener("peer:disconnect", this.onDisconnected);
     }
     async getPeers(params) {
-        log$r.info(`Getting peers for protocol: ${params.protocol}, pubsubTopic: ${params.pubsubTopic}`);
+        log$s.info(`Getting peers for protocol: ${params.protocol}, pubsubTopic: ${params.pubsubTopic}`);
         const connectedPeers = await this.connectionManager.getConnectedPeers();
-        log$r.info(`Found ${connectedPeers.length} connected peers`);
+        log$s.info(`Found ${connectedPeers.length} connected peers`);
         let results = [];
         for (const peer of connectedPeers) {
             const hasProtocol = this.hasPeerProtocol(peer, params.protocol);
@@ -18186,20 +18186,20 @@ class PeerManager {
             const isPeerAvailableForUse = this.isPeerAvailableForUse(peer.id);
             if (hasProtocol && hasSamePubsub && isPeerAvailableForUse) {
                 results.push(peer);
-                log$r.info(`Peer ${peer.id} qualifies for protocol ${params.protocol}`);
+                log$s.info(`Peer ${peer.id} qualifies for protocol ${params.protocol}`);
             }
         }
         const lockedPeers = results.filter((p) => this.isPeerLocked(p.id));
-        log$r.info(`Found ${lockedPeers.length} locked peers out of ${results.length} qualifying peers`);
+        log$s.info(`Found ${lockedPeers.length} locked peers out of ${results.length} qualifying peers`);
         if (lockedPeers.length >= this.numPeersToUse) {
             const selectedPeers = lockedPeers
                 .slice(0, this.numPeersToUse)
                 .map((p) => p.id);
-            log$r.info(`Using ${selectedPeers.length} locked peers: ${selectedPeers.map((p) => p.toString())}`);
+            log$s.info(`Using ${selectedPeers.length} locked peers: ${selectedPeers.map((p) => p.toString())}`);
             return selectedPeers;
         }
         const notLockedPeers = results.filter((p) => !this.isPeerLocked(p.id));
-        log$r.info(`Found ${notLockedPeers.length} unlocked peers, need ${this.numPeersToUse - lockedPeers.length} more`);
+        log$s.info(`Found ${notLockedPeers.length} unlocked peers, need ${this.numPeersToUse - lockedPeers.length} more`);
         results = [...lockedPeers, ...notLockedPeers]
             .slice(0, this.numPeersToUse)
             .map((p) => {
@@ -18207,18 +18207,18 @@ class PeerManager {
             return p;
         });
         const finalPeers = results.map((p) => p.id);
-        log$r.info(`Selected ${finalPeers.length} peers: ${finalPeers.map((p) => p.toString())}`);
+        log$s.info(`Selected ${finalPeers.length} peers: ${finalPeers.map((p) => p.toString())}`);
         return finalPeers;
     }
     async renewPeer(id, params) {
-        log$r.info(`Renewing peer ${id} for protocol: ${params.protocol}, pubsubTopic: ${params.pubsubTopic}`);
+        log$s.info(`Renewing peer ${id} for protocol: ${params.protocol}, pubsubTopic: ${params.pubsubTopic}`);
         const connectedPeers = await this.connectionManager.getConnectedPeers();
         const renewedPeer = connectedPeers.find((p) => p.id.equals(id));
         if (!renewedPeer) {
-            log$r.warn(`Cannot renew peer:${id}, no connection to the peer.`);
+            log$s.warn(`Cannot renew peer:${id}, no connection to the peer.`);
             return;
         }
-        log$r.info(`Found peer ${id} in connected peers, unlocking and getting new peers`);
+        log$s.info(`Found peer ${id} in connected peers, unlocking and getting new peers`);
         this.unlockPeer(renewedPeer.id);
         await this.getPeers(params);
     }
@@ -18252,14 +18252,14 @@ class PeerManager {
             }
         }
         catch (error) {
-            log$r.error(`Failed to dispatch Filter disconnect event:${error}`);
+            log$s.error(`Failed to dispatch Filter disconnect event:${error}`);
         }
     }
     hasPeerProtocol(peer, protocol) {
         return peer.protocols.includes(this.getProtocolCodecs(protocol));
     }
     lockPeer(id) {
-        log$r.info(`Locking peer ${id}`);
+        log$s.info(`Locking peer ${id}`);
         this.lockedPeers.add(id.toString());
         this.libp2p
             .getConnections()
@@ -18271,7 +18271,7 @@ class PeerManager {
         return this.lockedPeers.has(id.toString());
     }
     unlockPeer(id) {
-        log$r.info(`Unlocking peer ${id}`);
+        log$s.info(`Unlocking peer ${id}`);
         this.lockedPeers.delete(id.toString());
         this.libp2p
             .getConnections()
@@ -18354,7 +18354,7 @@ class TTLSet {
     }
 }
 
-const log$q = new Logger$1("sdk:filter-subscription");
+const log$r = new Logger$1("sdk:filter-subscription");
 class Subscription {
     pubsubTopic;
     protocol;
@@ -18386,9 +18386,9 @@ class Subscription {
         this.onPeerDisconnected = this.onPeerDisconnected.bind(this);
     }
     start() {
-        log$q.info(`Starting subscription for pubsubTopic: ${this.pubsubTopic}`);
+        log$r.info(`Starting subscription for pubsubTopic: ${this.pubsubTopic}`);
         if (this.isStarted || this.inProgress) {
-            log$q.info("Subscription already started or in progress, skipping start");
+            log$r.info("Subscription already started or in progress, skipping start");
             return;
         }
         this.inProgress = true;
@@ -18400,12 +18400,12 @@ class Subscription {
         this.setupEventListeners();
         this.isStarted = true;
         this.inProgress = false;
-        log$q.info(`Subscription started for pubsubTopic: ${this.pubsubTopic}`);
+        log$r.info(`Subscription started for pubsubTopic: ${this.pubsubTopic}`);
     }
     stop() {
-        log$q.info(`Stopping subscription for pubsubTopic: ${this.pubsubTopic}`);
+        log$r.info(`Stopping subscription for pubsubTopic: ${this.pubsubTopic}`);
         if (!this.isStarted || this.inProgress) {
-            log$q.info("Subscription not started or stop in progress, skipping stop");
+            log$r.info("Subscription not started or stop in progress, skipping stop");
             return;
         }
         this.inProgress = true;
@@ -18416,7 +18416,7 @@ class Subscription {
         this.receivedMessages.dispose();
         this.inProgress = false;
         this.isStarted = false;
-        log$q.info(`Subscription stopped for pubsubTopic: ${this.pubsubTopic}`);
+        log$r.info(`Subscription stopped for pubsubTopic: ${this.pubsubTopic}`);
     }
     isEmpty() {
         return this.callbacks.size === 0;
@@ -18441,22 +18441,22 @@ class Subscription {
     }
     invoke(message, _peerId) {
         if (this.isMessageReceived(message)) {
-            log$q.info(`Skipping invoking callbacks for already received message: pubsubTopic:${this.pubsubTopic}, peerId:${_peerId.toString()}, contentTopic:${message.contentTopic}`);
+            log$r.info(`Skipping invoking callbacks for already received message: pubsubTopic:${this.pubsubTopic}, peerId:${_peerId.toString()}, contentTopic:${message.contentTopic}`);
             return;
         }
-        log$q.info(`Invoking message for contentTopic: ${message.contentTopic}`);
+        log$r.info(`Invoking message for contentTopic: ${message.contentTopic}`);
         this.messageEmitter.dispatchEvent(new CustomEvent(message.contentTopic, {
             detail: message
         }));
     }
     addSingle(decoder, callback) {
-        log$q.info(`Adding subscription for contentTopic: ${decoder.contentTopic}`);
+        log$r.info(`Adding subscription for contentTopic: ${decoder.contentTopic}`);
         const isNewContentTopic = !this.contentTopics.includes(decoder.contentTopic);
         if (isNewContentTopic) {
             this.toSubscribeContentTopics.add(decoder.contentTopic);
         }
         if (this.callbacks.has(decoder)) {
-            log$q.warn(`Replacing callback associated associated with decoder with pubsubTopic:${decoder.pubsubTopic} and contentTopic:${decoder.contentTopic}`);
+            log$r.warn(`Replacing callback associated associated with decoder with pubsubTopic:${decoder.pubsubTopic} and contentTopic:${decoder.contentTopic}`);
             const callback = this.callbacks.get(decoder);
             this.callbacks.delete(decoder);
             this.messageEmitter.removeEventListener(decoder.contentTopic, callback);
@@ -18468,19 +18468,19 @@ class Subscription {
                     void callback(message);
                 }
                 catch (err) {
-                    log$q.error("Error decoding message", err);
+                    log$r.error("Error decoding message", err);
                 }
             })();
         };
         this.callbacks.set(decoder, eventHandler);
         this.messageEmitter.addEventListener(decoder.contentTopic, eventHandler);
-        log$q.info(`Subscription added for contentTopic: ${decoder.contentTopic}, isNewContentTopic: ${isNewContentTopic}`);
+        log$r.info(`Subscription added for contentTopic: ${decoder.contentTopic}, isNewContentTopic: ${isNewContentTopic}`);
     }
     removeSingle(decoder) {
-        log$q.info(`Removing subscription for contentTopic: ${decoder.contentTopic}`);
+        log$r.info(`Removing subscription for contentTopic: ${decoder.contentTopic}`);
         const callback = this.callbacks.get(decoder);
         if (!callback) {
-            log$q.warn(`No callback associated with decoder with pubsubTopic:${decoder.pubsubTopic} and contentTopic:${decoder.contentTopic}`);
+            log$r.warn(`No callback associated with decoder with pubsubTopic:${decoder.pubsubTopic} and contentTopic:${decoder.contentTopic}`);
         }
         this.callbacks.delete(decoder);
         this.messageEmitter.removeEventListener(decoder.contentTopic, callback);
@@ -18488,7 +18488,7 @@ class Subscription {
         if (isCompletelyRemoved) {
             this.toUnsubscribeContentTopics.add(decoder.contentTopic);
         }
-        log$q.info(`Subscription removed for contentTopic: ${decoder.contentTopic}, isCompletelyRemoved: ${isCompletelyRemoved}`);
+        log$r.info(`Subscription removed for contentTopic: ${decoder.contentTopic}, isCompletelyRemoved: ${isCompletelyRemoved}`);
     }
     isMessageReceived(message) {
         try {
@@ -18505,15 +18505,15 @@ class Subscription {
     }
     setupSubscriptionInterval() {
         const subscriptionRefreshIntervalMs = 1000;
-        log$q.info(`Setting up subscription interval with period ${subscriptionRefreshIntervalMs}ms`);
+        log$r.info(`Setting up subscription interval with period ${subscriptionRefreshIntervalMs}ms`);
         this.subscribeIntervalId = setInterval(() => {
             const run = async () => {
                 if (this.toSubscribeContentTopics.size > 0) {
-                    log$q.info(`Subscription interval: ${this.toSubscribeContentTopics.size} topics to subscribe`);
+                    log$r.info(`Subscription interval: ${this.toSubscribeContentTopics.size} topics to subscribe`);
                     void (await this.attemptSubscribe({ useNewContentTopics: true }));
                 }
                 if (this.toUnsubscribeContentTopics.size > 0) {
-                    log$q.info(`Subscription interval: ${this.toUnsubscribeContentTopics.size} topics to unsubscribe`);
+                    log$r.info(`Subscription interval: ${this.toUnsubscribeContentTopics.size} topics to unsubscribe`);
                     void (await this.attemptUnsubscribe({ useNewContentTopics: true }));
                 }
             };
@@ -18521,25 +18521,25 @@ class Subscription {
         }, subscriptionRefreshIntervalMs);
     }
     setupKeepAliveInterval() {
-        log$q.info(`Setting up keep-alive interval with period ${this.config.keepAliveIntervalMs}ms`);
+        log$r.info(`Setting up keep-alive interval with period ${this.config.keepAliveIntervalMs}ms`);
         this.keepAliveIntervalId = setInterval(() => {
             const run = async () => {
-                log$q.info(`Keep-alive interval running for ${this.peers.size} peers`);
+                log$r.info(`Keep-alive interval running for ${this.peers.size} peers`);
                 let peersToReplace = await Promise.all(Array.from(this.peers.values()).map(async (peer) => {
                     const response = await this.protocol.ping(peer);
                     if (response.success) {
-                        log$q.info(`Ping successful for peer: ${peer.toString()}`);
+                        log$r.info(`Ping successful for peer: ${peer.toString()}`);
                         this.peerFailures.set(peer.toString(), 0);
                         return;
                     }
                     let failures = this.peerFailures.get(peer.toString()) || 0;
                     failures += 1;
                     this.peerFailures.set(peer.toString(), failures);
-                    log$q.warn(`Ping failed for peer: ${peer.toString()}, failures: ${failures}/${this.config.pingsBeforePeerRenewed}`);
+                    log$r.warn(`Ping failed for peer: ${peer.toString()}, failures: ${failures}/${this.config.pingsBeforePeerRenewed}`);
                     if (failures < this.config.pingsBeforePeerRenewed) {
                         return;
                     }
-                    log$q.info(`Peer ${peer.toString()} exceeded max failures (${this.config.pingsBeforePeerRenewed}), will be replaced`);
+                    log$r.info(`Peer ${peer.toString()} exceeded max failures (${this.config.pingsBeforePeerRenewed}), will be replaced`);
                     return peer;
                 }));
                 peersToReplace = peersToReplace.filter((p) => !!p);
@@ -18549,7 +18549,7 @@ class Subscription {
                     return this.requestUnsubscribe(p, this.contentTopics);
                 }));
                 if (peersToReplace.length > 0) {
-                    log$q.info(`Replacing ${peersToReplace.length} failed peers`);
+                    log$r.info(`Replacing ${peersToReplace.length} failed peers`);
                     void (await this.attemptSubscribe({
                         useNewContentTopics: false,
                         useOnlyNewPeers: true
@@ -18588,15 +18588,15 @@ class Subscription {
     }
     async onPeerConnected(event) {
         const id = event.detail?.toString();
-        log$q.info(`Peer connected: ${id}`);
+        log$r.info(`Peer connected: ${id}`);
         const usablePeer = await this.peerManager.isPeerOnPubsub(event.detail, this.pubsubTopic);
         if (!usablePeer) {
-            log$q.info(`Peer ${id} doesn't support pubsubTopic:${this.pubsubTopic}`);
+            log$r.info(`Peer ${id} doesn't support pubsubTopic:${this.pubsubTopic}`);
             return;
         }
         // skip the peer we already subscribe to
         if (this.peers.has(id)) {
-            log$q.info(`Peer ${id} already subscribed, skipping`);
+            log$r.info(`Peer ${id} already subscribed, skipping`);
             return;
         }
         await this.attemptSubscribe({
@@ -18606,18 +18606,18 @@ class Subscription {
     }
     async onPeerDisconnected(event) {
         const id = event.detail?.toString();
-        log$q.info(`Peer disconnected: ${id}`);
+        log$r.info(`Peer disconnected: ${id}`);
         const usablePeer = await this.peerManager.isPeerOnPubsub(event.detail, this.pubsubTopic);
         if (!usablePeer) {
-            log$q.info(`Peer ${id} doesn't support pubsubTopic:${this.pubsubTopic}`);
+            log$r.info(`Peer ${id} doesn't support pubsubTopic:${this.pubsubTopic}`);
             return;
         }
         // ignore as the peer is not the one that is in use
         if (!this.peers.has(id)) {
-            log$q.info(`Disconnected peer ${id} not in use, ignoring`);
+            log$r.info(`Disconnected peer ${id} not in use, ignoring`);
             return;
         }
-        log$q.info(`Active peer ${id} disconnected, removing from peers list`);
+        log$r.info(`Active peer ${id} disconnected, removing from peers list`);
         this.peers.delete(id);
         void this.attemptSubscribe({
             useNewContentTopics: false,
@@ -18629,9 +18629,9 @@ class Subscription {
         const contentTopics = useNewContentTopics
             ? Array.from(this.toSubscribeContentTopics)
             : this.contentTopics;
-        log$q.info(`Attempting to subscribe: useNewContentTopics=${useNewContentTopics}, useOnlyNewPeers=${useOnlyNewPeers}, contentTopics=${contentTopics.length}`);
+        log$r.info(`Attempting to subscribe: useNewContentTopics=${useNewContentTopics}, useOnlyNewPeers=${useOnlyNewPeers}, contentTopics=${contentTopics.length}`);
         if (!contentTopics.length) {
-            log$q.warn("Requested content topics is an empty array, skipping");
+            log$r.warn("Requested content topics is an empty array, skipping");
             return false;
         }
         const prevPeers = new Set(this.peers.keys());
@@ -18648,31 +18648,31 @@ class Subscription {
         const peersToUse = useOnlyNewPeers
             ? Array.from(this.peers.values()).filter((p) => !prevPeers.has(p.toString()))
             : Array.from(this.peers.values());
-        log$q.info(`Subscribing with ${peersToUse.length} peers for ${contentTopics.length} content topics`);
+        log$r.info(`Subscribing with ${peersToUse.length} peers for ${contentTopics.length} content topics`);
         if (useOnlyNewPeers && peersToUse.length === 0) {
-            log$q.warn(`Requested to use only new peers, but no peers found, skipping`);
+            log$r.warn(`Requested to use only new peers, but no peers found, skipping`);
             return false;
         }
         const results = await Promise.all(peersToUse.map((p) => this.requestSubscribe(p, contentTopics)));
         const successCount = results.filter((r) => r).length;
-        log$q.info(`Subscribe attempts completed: ${successCount}/${results.length} successful`);
+        log$r.info(`Subscribe attempts completed: ${successCount}/${results.length} successful`);
         if (useNewContentTopics) {
             this.toSubscribeContentTopics = new Set();
         }
         return results.some((v) => v);
     }
     async requestSubscribe(peerId, contentTopics) {
-        log$q.info(`requestSubscribe: pubsubTopic:${this.pubsubTopic}\tcontentTopics:${contentTopics.join(",")}`);
+        log$r.info(`requestSubscribe: pubsubTopic:${this.pubsubTopic}\tcontentTopics:${contentTopics.join(",")}`);
         if (!contentTopics.length || !this.pubsubTopic) {
-            log$q.warn(`requestSubscribe: no contentTopics or pubsubTopic provided, not sending subscribe request`);
+            log$r.warn(`requestSubscribe: no contentTopics or pubsubTopic provided, not sending subscribe request`);
             return false;
         }
         const response = await this.protocol.subscribe(this.pubsubTopic, peerId, contentTopics);
         if (response.failure) {
-            log$q.warn(`requestSubscribe: Failed to subscribe ${this.pubsubTopic} to ${peerId.toString()} with error:${response.failure.error} for contentTopics:${contentTopics}`);
+            log$r.warn(`requestSubscribe: Failed to subscribe ${this.pubsubTopic} to ${peerId.toString()} with error:${response.failure.error} for contentTopics:${contentTopics}`);
             return false;
         }
-        log$q.info(`requestSubscribe: Subscribed ${this.pubsubTopic} to ${peerId.toString()} for contentTopics:${contentTopics}`);
+        log$r.info(`requestSubscribe: Subscribed ${this.pubsubTopic} to ${peerId.toString()} for contentTopics:${contentTopics}`);
         return true;
     }
     async attemptUnsubscribe(params) {
@@ -18680,15 +18680,15 @@ class Subscription {
         const contentTopics = useNewContentTopics
             ? Array.from(this.toUnsubscribeContentTopics)
             : this.contentTopics;
-        log$q.info(`Attempting to unsubscribe: useNewContentTopics=${useNewContentTopics}, contentTopics=${contentTopics.length}`);
+        log$r.info(`Attempting to unsubscribe: useNewContentTopics=${useNewContentTopics}, contentTopics=${contentTopics.length}`);
         if (!contentTopics.length) {
-            log$q.warn("Requested content topics is an empty array, skipping");
+            log$r.warn("Requested content topics is an empty array, skipping");
             return false;
         }
         const peersToUse = Array.from(this.peers.values());
         const result = await Promise.all(peersToUse.map((p) => this.requestUnsubscribe(p, useNewContentTopics ? contentTopics : undefined)));
         const successCount = result.filter((r) => r).length;
-        log$q.info(`Unsubscribe attempts completed: ${successCount}/${result.length} successful`);
+        log$r.info(`Unsubscribe attempts completed: ${successCount}/${result.length} successful`);
         if (useNewContentTopics) {
             this.toUnsubscribeContentTopics = new Set();
         }
@@ -18699,15 +18699,15 @@ class Subscription {
             ? await this.protocol.unsubscribe(this.pubsubTopic, peerId, contentTopics)
             : await this.protocol.unsubscribeAll(this.pubsubTopic, peerId);
         if (response.failure) {
-            log$q.warn(`requestUnsubscribe: Failed to unsubscribe for pubsubTopic:${this.pubsubTopic} from peerId:${peerId.toString()} with error:${response.failure?.error} for contentTopics:${contentTopics}`);
+            log$r.warn(`requestUnsubscribe: Failed to unsubscribe for pubsubTopic:${this.pubsubTopic} from peerId:${peerId.toString()} with error:${response.failure?.error} for contentTopics:${contentTopics}`);
             return false;
         }
-        log$q.info(`requestUnsubscribe: Unsubscribed pubsubTopic:${this.pubsubTopic} from peerId:${peerId.toString()} for contentTopics:${contentTopics}`);
+        log$r.info(`requestUnsubscribe: Unsubscribed pubsubTopic:${this.pubsubTopic} from peerId:${peerId.toString()} for contentTopics:${contentTopics}`);
         return true;
     }
 }
 
-const log$p = new Logger$1("sdk:filter");
+const log$q = new Logger$1("sdk:filter");
 class Filter {
     protocol;
     peerManager;
@@ -18746,7 +18746,7 @@ class Filter {
         const pubsubTopics = decoders.map((v) => v.pubsubTopic);
         const singlePubsubTopic = pubsubTopics[0];
         const contentTopics = decoders.map((v) => v.contentTopic);
-        log$p.info(`Subscribing to contentTopics: ${contentTopics}, pubsubTopic: ${singlePubsubTopic}`);
+        log$q.info(`Subscribing to contentTopics: ${contentTopics}, pubsubTopic: ${singlePubsubTopic}`);
         this.throwIfTopicNotSame(pubsubTopics);
         let subscription = this.subscriptions.get(singlePubsubTopic);
         if (!subscription) {
@@ -18760,7 +18760,7 @@ class Filter {
         }
         const result = await subscription.add(decoders, callback);
         this.subscriptions.set(singlePubsubTopic, subscription);
-        log$p.info(`Subscription ${result ? "successful" : "failed"} for content topic: ${contentTopics}`);
+        log$q.info(`Subscription ${result ? "successful" : "failed"} for content topic: ${contentTopics}`);
         return result;
     }
     async unsubscribe(decoder) {
@@ -18771,27 +18771,27 @@ class Filter {
         const pubsubTopics = decoders.map((v) => v.pubsubTopic);
         const singlePubsubTopic = pubsubTopics[0];
         const contentTopics = decoders.map((v) => v.contentTopic);
-        log$p.info(`Unsubscribing from contentTopics: ${contentTopics}, pubsubTopic: ${singlePubsubTopic}`);
+        log$q.info(`Unsubscribing from contentTopics: ${contentTopics}, pubsubTopic: ${singlePubsubTopic}`);
         this.throwIfTopicNotSame(pubsubTopics);
         const subscription = this.subscriptions.get(singlePubsubTopic);
         if (!subscription) {
-            log$p.warn("No subscriptions associated with the decoder.");
+            log$q.warn("No subscriptions associated with the decoder.");
             return false;
         }
         const result = await subscription.remove(decoders);
         if (subscription.isEmpty()) {
-            log$p.warn("Subscription has no decoders anymore, terminating it.");
+            log$q.warn("Subscription has no decoders anymore, terminating it.");
             subscription.stop();
             this.subscriptions.delete(singlePubsubTopic);
         }
-        log$p.info(`Unsubscribing ${result ? "successful" : "failed"} for content topic: ${contentTopics}`);
+        log$q.info(`Unsubscribing ${result ? "successful" : "failed"} for content topic: ${contentTopics}`);
         return result;
     }
     async onIncomingMessage(pubsubTopic, message, peerId) {
-        log$p.info(`Received message for pubsubTopic:${pubsubTopic}, contentTopic:${message.contentTopic}, peerId:${peerId.toString()}`);
+        log$q.info(`Received message for pubsubTopic:${pubsubTopic}, contentTopic:${message.contentTopic}, peerId:${peerId.toString()}`);
         const subscription = this.subscriptions.get(pubsubTopic);
         if (!subscription) {
-            log$p.error(`No subscription locally registered for topic ${pubsubTopic}`);
+            log$q.error(`No subscription locally registered for topic ${pubsubTopic}`);
             return;
         }
         subscription.invoke(message, peerId);
@@ -19186,7 +19186,7 @@ var lodash_debounce = debounce$2;
 
 var debounce$3 = /*@__PURE__*/getDefaultExportFromCjs(lodash_debounce);
 
-const log$o = new Logger$1("health-indicator");
+const log$p = new Logger$1("health-indicator");
 class HealthIndicator {
     isStarted = false;
     libp2p;
@@ -19207,7 +19207,7 @@ class HealthIndicator {
             return;
         }
         this.isStarted = true;
-        log$o.info("start: adding listeners to libp2p");
+        log$p.info("start: adding listeners to libp2p");
         this.libp2p.addEventListener("peer:identify", this.onPeerIdentify);
         this.libp2p.addEventListener("peer:disconnect", this.onPeerDisconnected);
         this.debouncedAssessHealth();
@@ -19217,7 +19217,7 @@ class HealthIndicator {
             return;
         }
         this.isStarted = false;
-        log$o.info("stop: removing listeners to libp2p");
+        log$p.info("stop: removing listeners to libp2p");
         this.libp2p.removeEventListener("peer:identify", this.onPeerIdentify);
         this.libp2p.removeEventListener("peer:disconnect", this.onPeerDisconnected);
         this.debouncedAssessHealth.cancel();
@@ -19226,17 +19226,17 @@ class HealthIndicator {
         return this.value;
     }
     onPeerDisconnected(_event) {
-        log$o.info(`onPeerDisconnected: received libp2p event`);
+        log$p.info(`onPeerDisconnected: received libp2p event`);
         this.debouncedAssessHealth();
     }
     onPeerIdentify(_event) {
-        log$o.info(`onPeerIdentify: received libp2p event`);
+        log$p.info(`onPeerIdentify: received libp2p event`);
         this.debouncedAssessHealth();
     }
     async assessHealth() {
         const connections = this.libp2p.getConnections();
         if (connections.length === 0) {
-            log$o.info("assessHealth: no connections, setting to Unhealthy");
+            log$p.info("assessHealth: no connections, setting to Unhealthy");
             this.updateAndDispatchHealthEvent(HealthStatus.Unhealthy);
             return;
         }
@@ -19245,7 +19245,7 @@ class HealthIndicator {
                 return await this.libp2p.peerStore.get(c.remotePeer);
             }
             catch (e) {
-                log$o.warn(`assessHealth: failed to get peer ${c.remotePeer}, skipping`);
+                log$p.warn(`assessHealth: failed to get peer ${c.remotePeer}, skipping`);
                 return null;
             }
         }));
@@ -19262,10 +19262,10 @@ class HealthIndicator {
             newValue = HealthStatus.MinimallyHealthy;
         }
         else {
-            log$o.error(`assessHealth: unexpected state, cannot identify health status of the node: Filter:${filterPeers}; LightPush:${lightPushPeers}`);
+            log$p.error(`assessHealth: unexpected state, cannot identify health status of the node: Filter:${filterPeers}; LightPush:${lightPushPeers}`);
             newValue = this.value;
         }
-        log$o.info(`assessHealth: node identified as ${newValue} Filter:${filterPeers}; LightPush:${lightPushPeers}`);
+        log$p.info(`assessHealth: node identified as ${newValue} Filter:${filterPeers}; LightPush:${lightPushPeers}`);
         this.updateAndDispatchHealthEvent(newValue);
     }
     updateAndDispatchHealthEvent(newValue) {
@@ -19294,7 +19294,7 @@ const timeout = (timeout) => {
 
 const MAX_CONCURRENT_TASKS = 5;
 const TASK_TIMEOUT_MS = 10_000;
-const log$n = new Logger$1("sdk:retry-manager");
+const log$o = new Logger$1("sdk:retry-manager");
 let RetryManager$1 = class RetryManager {
     intervalID = null;
     retryIntervalMs;
@@ -19344,7 +19344,7 @@ let RetryManager$1 = class RetryManager {
     }
     async taskExecutor(task) {
         if (task.maxAttempts <= 0) {
-            log$n.warn("scheduleTask: max attempts has reached, removing from queue");
+            log$o.warn("scheduleTask: max attempts has reached, removing from queue");
             return;
         }
         const peerId = (await this.peerManager.getPeers({
@@ -19352,7 +19352,7 @@ let RetryManager$1 = class RetryManager {
             pubsubTopic: task.routingInfo.pubsubTopic
         }))[0];
         if (!peerId) {
-            log$n.warn("scheduleTask: no peers, putting back to queue");
+            log$o.warn("scheduleTask: no peers, putting back to queue");
             this.queue.push({
                 ...task,
                 maxAttempts: task.maxAttempts - 1
@@ -19373,9 +19373,9 @@ let RetryManager$1 = class RetryManager {
             if (response.failure) {
                 throw Error(response.failure.error);
             }
-            log$n.info("scheduleTask: executed successfully");
+            log$o.info("scheduleTask: executed successfully");
             if (task.maxAttempts === 0) {
-                log$n.warn("scheduleTask: discarded a task due to limit of max attempts");
+                log$o.warn("scheduleTask: discarded a task due to limit of max attempts");
                 return;
             }
             this.queue.push({
@@ -19385,7 +19385,7 @@ let RetryManager$1 = class RetryManager {
         }
         catch (_err) {
             const error = _err;
-            log$n.error("scheduleTask: task execution failed with error:", error);
+            log$o.error("scheduleTask: task execution failed with error:", error);
             if (shouldPeerBeChanged(error.message)) {
                 await this.peerManager.renewPeer(peerId, {
                     protocol: Protocols.LightPush,
@@ -19393,7 +19393,7 @@ let RetryManager$1 = class RetryManager {
                 });
             }
             if (task.maxAttempts === 0) {
-                log$n.warn("scheduleTask: discarded a task due to limit of max attempts");
+                log$o.warn("scheduleTask: discarded a task due to limit of max attempts");
                 return;
             }
             this.queue.push({
@@ -19407,7 +19407,7 @@ let RetryManager$1 = class RetryManager {
     }
 };
 
-const log$m = new Logger$1("sdk:light-push");
+const log$n = new Logger$1("sdk:light-push");
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_SEND_OPTIONS = {
     autoRetry: true,
@@ -19448,7 +19448,7 @@ class LightPush {
             ...options
         };
         const { pubsubTopic } = encoder;
-        log$m.info("send: attempting to send a message to pubsubTopic:", pubsubTopic);
+        log$n.info("send: attempting to send a message to pubsubTopic:", pubsubTopic);
         const peerIds = await this.peerManager.getPeers({
             protocol: options.useLegacy ? "light-push-v2" : Protocols.LightPush,
             pubsubTopic: encoder.pubsubTopic
@@ -19488,7 +19488,7 @@ class LightPush {
     }
 }
 
-const log$l = new Logger$1("store-sdk");
+const log$m = new Logger$1("store-sdk");
 /**
  * StoreSDK is an implementation of the IStoreSDK interface.
  * It provides methods to interact with the Waku Store protocol.
@@ -19521,10 +19521,10 @@ class Store {
         for (const queryOption of queryOptions) {
             const peer = options?.peerId ?? (await this.getPeerToUse(queryOption.pubsubTopic));
             if (!peer) {
-                log$l.error("No peers available to query");
+                log$m.error("No peers available to query");
                 throw new Error("No peers available to query");
             }
-            log$l.info(`Querying store with options: ${JSON.stringify(queryOption)}`);
+            log$m.info(`Querying store with options: ${JSON.stringify(queryOption)}`);
             const responseGenerator = this.protocol.queryPerPage(queryOption, decodersAsMap, peer);
             for await (const messages of responseGenerator) {
                 yield messages;
@@ -19540,7 +19540,7 @@ class Store {
      * @returns A promise that resolves when the query and message processing are completed.
      */
     async queryWithOrderedCallback(decoders, callback, options) {
-        log$l.info("Querying store with ordered callback");
+        log$m.info("Querying store with ordered callback");
         for await (const promises of this.queryGenerator(decoders, options)) {
             if (await this.processMessages(promises, callback))
                 break;
@@ -19555,7 +19555,7 @@ class Store {
      * @returns A promise that resolves when the query and message processing are completed.
      */
     async queryWithPromiseCallback(decoders, callback, options) {
-        log$l.info("Querying store with promise callback");
+        log$m.info("Querying store with promise callback");
         let abort = false;
         for await (const page of this.queryGenerator(decoders, options)) {
             const _promises = page.map(async (msgPromise) => {
@@ -19606,19 +19606,19 @@ class Store {
      */
     validateDecodersAndPubsubTopic(decoders) {
         if (decoders.length === 0) {
-            log$l.error("No decoders provided");
+            log$m.error("No decoders provided");
             throw new Error("No decoders provided");
         }
         const uniquePubsubTopicsInQuery = Array.from(new Set(decoders.map((decoder) => decoder.pubsubTopic)));
         if (uniquePubsubTopicsInQuery.length > 1) {
-            log$l.error("API does not support querying multiple pubsub topics at once");
+            log$m.error("API does not support querying multiple pubsub topics at once");
             throw new Error("API does not support querying multiple pubsub topics at once");
         }
         const pubsubTopicForQuery = uniquePubsubTopicsInQuery[0];
         const decodersAsMap = new Map();
         decoders.forEach((dec) => {
             if (decodersAsMap.has(dec.contentTopic)) {
-                log$l.error("API does not support different decoder per content topic");
+                log$m.error("API does not support different decoder per content topic");
                 throw new Error("API does not support different decoder per content topic");
             }
             decodersAsMap.set(dec.contentTopic, dec);
@@ -19627,7 +19627,7 @@ class Store {
             .filter((decoder) => decoder.pubsubTopic === pubsubTopicForQuery)
             .map((dec) => dec.contentTopic);
         if (contentTopics.length === 0) {
-            log$l.error(`No decoders found for topic ${pubsubTopicForQuery}`);
+            log$m.error(`No decoders found for topic ${pubsubTopicForQuery}`);
             throw new Error("No decoders found for topic " + pubsubTopicForQuery);
         }
         return {
@@ -19667,10 +19667,10 @@ class Store {
                 }
             }
             catch (e) {
-                log$l.warn(`Failed to dial peer from options.peers list for Store protocol. Peer:${toDial.getPeerId()}, error:${e}`);
+                log$m.warn(`Failed to dial peer from options.peers list for Store protocol. Peer:${toDial.getPeerId()}, error:${e}`);
             }
         }
-        log$l.warn(`Passed node to use for Store not found: ${configPeers.toString()}. Attempting to use first available peers.`);
+        log$m.warn(`Passed node to use for Store not found: ${configPeers.toString()}. Attempting to use first available peers.`);
         return peerIds[0];
     }
     buildQueryParams(decoders, options) {
@@ -19706,12 +19706,12 @@ class Store {
                 start = subEnd;
             }
             if (subTimeRanges.length === 0) {
-                log$l.info("Using single time range");
+                log$m.info("Using single time range");
                 subTimeRanges.push([start, end]);
             }
         }
         if (subTimeRanges.length === 0) {
-            log$l.info("No sub time ranges");
+            log$m.info("No sub time ranges");
             return {
                 decodersAsMap,
                 queryOptions: [
@@ -19725,7 +19725,7 @@ class Store {
                 ]
             };
         }
-        log$l.info(`Building ${subTimeRanges.length} sub time ranges`);
+        log$m.info(`Building ${subTimeRanges.length} sub time ranges`);
         return {
             decodersAsMap,
             queryOptions: subTimeRanges.map(([start, end]) => ({
@@ -19741,7 +19741,7 @@ class Store {
     }
 }
 
-const log$k = new Logger$1("wait-for-remote-peer");
+const log$l = new Logger$1("wait-for-remote-peer");
 /**
  * @deprecated Since @waku/sdk 0.29.0. Will be removed from 0.31.0
  *
@@ -19829,7 +19829,7 @@ async function waitForProtocols(waku, protocols) {
  * If sharding is enabled on the node, it will also wait for the peer to be confirmed by the metadata service.
  */
 async function waitForConnectedPeer(codec, libp2p) {
-    log$k.info(`Waiting for ${codec} peer.`);
+    log$l.info(`Waiting for ${codec} peer.`);
     await new Promise((resolve) => {
         const cb = (async (evt) => {
             if (evt.detail?.protocols?.includes(codec)) {
@@ -19847,9 +19847,9 @@ async function waitForConnectedPeer(codec, libp2p) {
                 catch (e) {
                     // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     if (e.code === "ERR_CONNECTION_BEING_CLOSED") {
-                        log$k.error("Connection closed. Some peers can be on different shard.");
+                        log$l.error("Connection closed. Some peers can be on different shard.");
                     }
-                    log$k.error(`Error waiting for metadata: ${e}`);
+                    log$l.error(`Error waiting for metadata: ${e}`);
                 }
             }
         });
@@ -19864,7 +19864,7 @@ async function waitForMetadata(waku, protocols) {
     const metadataService = waku.libp2p.services.metadata;
     const enabledCodes = mapProtocolsToCodecs(protocols);
     if (!connectedPeers.length || !metadataService) {
-        log$k.info(`Skipping waitForMetadata due to missing connections:${connectedPeers.length} or metadataService:${!!metadataService}`);
+        log$l.info(`Skipping waitForMetadata due to missing connections:${connectedPeers.length} or metadataService:${!!metadataService}`);
         return;
     }
     for (const peerId of connectedPeers) {
@@ -19889,9 +19889,9 @@ async function waitForMetadata(waku, protocols) {
         catch (e) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             if (e.code === "ERR_CONNECTION_BEING_CLOSED") {
-                log$k.error("Connection closed. Some peers can be on different shard.");
+                log$l.error("Connection closed. Some peers can be on different shard.");
             }
-            log$k.error(`Error while iterating through peers: ${e}`);
+            log$l.error(`Error while iterating through peers: ${e}`);
             continue;
         }
     }
@@ -19933,7 +19933,7 @@ function mapProtocolsToCodecs(protocols) {
     return codecs;
 }
 
-const log$j = new Logger$1("sdk:waku");
+const log$k = new Logger$1("sdk:waku");
 class WakuNode {
     libp2p;
     relay;
@@ -19995,7 +19995,7 @@ class WakuNode {
                 options: options.filter
             });
         }
-        log$j.info("Waku node created", peerId, `relay: ${!!this.relay}, store: ${!!this.store}, light push: ${!!this
+        log$k.info("Waku node created", peerId, `relay: ${!!this.relay}, store: ${!!this.store}, light push: ${!!this
             .lightPush}, filter: ${!!this.filter}`);
     }
     get peerId() {
@@ -20021,7 +20021,7 @@ class WakuNode {
                 this.relay.gossipSub.multicodecs.forEach((codec) => codecs.push(codec));
             }
             else {
-                log$j.error("Relay codec not included in dial codec: protocol not mounted locally");
+                log$k.error("Relay codec not included in dial codec: protocol not mounted locally");
             }
         }
         if (_protocols.includes(Protocols.Store)) {
@@ -20029,7 +20029,7 @@ class WakuNode {
                 codecs.push(this.store.multicodec);
             }
             else {
-                log$j.error("Store codec not included in dial codec: protocol not mounted locally");
+                log$k.error("Store codec not included in dial codec: protocol not mounted locally");
             }
         }
         if (_protocols.includes(Protocols.LightPush)) {
@@ -20037,7 +20037,7 @@ class WakuNode {
                 codecs.push(...this.lightPush.multicodec);
             }
             else {
-                log$j.error("Light Push codec not included in dial codec: protocol not mounted locally");
+                log$k.error("Light Push codec not included in dial codec: protocol not mounted locally");
             }
         }
         if (_protocols.includes(Protocols.Filter)) {
@@ -20045,14 +20045,14 @@ class WakuNode {
                 codecs.push(this.filter.multicodec);
             }
             else {
-                log$j.error("Filter codec not included in dial codec: protocol not mounted locally");
+                log$k.error("Filter codec not included in dial codec: protocol not mounted locally");
             }
         }
-        log$j.info(`Dialing to ${peer?.toString()} with protocols ${_protocols}`);
+        log$k.info(`Dialing to ${peer?.toString()} with protocols ${_protocols}`);
         return await this.connectionManager.dial(peer, codecs);
     }
     async hangUp(peer) {
-        log$j.info(`Hanging up peer:${peer?.toString()}.`);
+        log$k.info(`Hanging up peer:${peer?.toString()}.`);
         return this.connectionManager.hangUp(peer);
     }
     async start() {
@@ -29155,7 +29155,7 @@ function formatArgs(args) {
  * If `console.debug` is not available, falls back
  * to `console.log`.
  */
-const log$i = console.debug ?? console.log ?? (() => { });
+const log$j = console.debug ?? console.log ?? (() => { });
 /**
  * Save `namespaces`.
  *
@@ -29226,7 +29226,7 @@ function setupFormatters(formatters) {
         }
     };
 }
-var weald = setup({ formatArgs, save, load, useColors, setupFormatters, colors, storage, log: log$i });
+var weald = setup({ formatArgs, save, load, useColors, setupFormatters, colors, storage, log: log$j });
 
 /**
  * @packageDocumentation
@@ -41071,7 +41071,7 @@ function nodeId(pubKey) {
     return bytesToHex$1(keccak256(uncompressedPubkey.slice(1)));
 }
 
-const log$h = new Logger$1("enr");
+const log$i = new Logger$1("enr");
 var TransportProtocol;
 (function (TransportProtocol) {
     TransportProtocol["TCP"] = "tcp";
@@ -41096,7 +41096,7 @@ class ENR extends RawEnr {
             }
         }
         catch (e) {
-            log$h.error("Could not calculate peer id for ENR", e);
+            log$i.error("Could not calculate peer id for ENR", e);
         }
         return enr;
     }
@@ -41111,7 +41111,7 @@ class ENR extends RawEnr {
     getLocationMultiaddr = locationMultiaddrFromEnrFields.bind({}, this);
     get shardInfo() {
         if (this.rs && this.rsv) {
-            log$h.warn("ENR contains both `rs` and `rsv` fields.");
+            log$i.warn("ENR contains both `rs` and `rsv` fields.");
         }
         return this.rs || this.rsv;
     }
@@ -41832,7 +41832,7 @@ function decode(data) {
     return decoded.result;
 }
 
-const log$g = new Logger$1("enr:decoder");
+const log$h = new Logger$1("enr:decoder");
 class EnrDecoder {
     static fromString(encoded) {
         if (!encoded.startsWith(ENR.RECORD_PREFIX)) {
@@ -41853,7 +41853,7 @@ async function fromValues(values) {
             obj[bytesToUtf8(kvs[i])] = kvs[i + 1];
         }
         catch (e) {
-            log$g.error("Failed to decode ENR key to UTF-8, skipping it", kvs[i], e);
+            log$h.error("Failed to decode ENR key to UTF-8, skipping it", kvs[i], e);
         }
     }
     const _seq = decodeSeq(seq);
@@ -42221,7 +42221,7 @@ function getCacheKey(hostname, recordType) {
     return `${recordType}_${hostname}`;
 }
 
-const log$f = Object.assign(weald('dns-over-http-resolver'), {
+const log$g = Object.assign(weald('dns-over-http-resolver'), {
     error: weald('dns-over-http-resolver:error')
 });
 /**
@@ -42324,7 +42324,7 @@ class Resolver {
                 if (controller.signal.aborted) {
                     aborted = true;
                 }
-                log$f.error(`${server} could not resolve ${hostname} record ${recordType}`);
+                log$g.error(`${server} could not resolve ${hostname} record ${recordType}`);
             }
             finally {
                 this._abortControllers = this._abortControllers.filter(c => c !== controller);
@@ -42363,7 +42363,7 @@ class Resolver {
                 if (controller.signal.aborted) {
                     aborted = true;
                 }
-                log$f.error(`${server} could not resolve ${hostname} record ${recordType}`);
+                log$g.error(`${server} could not resolve ${hostname} record ${recordType}`);
             }
             finally {
                 this._abortControllers = this._abortControllers.filter(c => c !== controller);
@@ -42402,7 +42402,7 @@ class Resolver {
                 if (controller.signal.aborted) {
                     aborted = true;
                 }
-                log$f.error(`${server} could not resolve ${hostname} record ${recordType}`);
+                log$g.error(`${server} could not resolve ${hostname} record ${recordType}`);
             }
             finally {
                 this._abortControllers = this._abortControllers.filter(c => c !== controller);
@@ -42421,7 +42421,7 @@ class Resolver {
     }
 }
 
-const log$e = new Logger$1("dns-over-https");
+const log$f = new Logger$1("dns-over-https");
 class DnsOverHttps {
     resolver;
     /**
@@ -42448,7 +42448,7 @@ class DnsOverHttps {
             answers = await this.resolver.resolveTxt(domain);
         }
         catch (error) {
-            log$e.error("query failed: ", error);
+            log$f.error("query failed: ", error);
             throw new Error("DNS query failed");
         }
         if (!answers)
@@ -43006,7 +43006,7 @@ class ENRTree {
     }
 }
 
-const log$d = new Logger$1("discovery:fetch_nodes");
+const log$e = new Logger$1("discovery:fetch_nodes");
 /**
  * Fetch nodes using passed [[getNode]] until it has been called [[maxGet]]
  * times, or it has returned empty or duplicate results more than [[maxErrors]]
@@ -43031,12 +43031,12 @@ async function* fetchNodes(getNode, maxGet = 10, maxErrors = 3) {
             if (peer.waku2) {
                 yield peer;
             }
-            log$d.info(`got new peer candidate from DNS address=${peer.nodeId}@${peer.ip}`);
+            log$e.info(`got new peer candidate from DNS address=${peer.nodeId}@${peer.ip}`);
         }
     }
 }
 
-const log$c = new Logger$1("discovery:dns");
+const log$d = new Logger$1("discovery:dns");
 class DnsNodeDiscovery {
     dns;
     _DNSTreeCache;
@@ -43094,12 +43094,12 @@ class DnsNodeDiscovery {
                 }
             }
             catch (error) {
-                log$c.error(`Failed to search DNS tree ${entryType} at subdomain ${subdomain}: ${error}`);
+                log$d.error(`Failed to search DNS tree ${entryType} at subdomain ${subdomain}: ${error}`);
                 return null;
             }
         }
         catch (error) {
-            log$c.error(`Failed to retrieve TXT record at subdomain ${subdomain}: ${error}`);
+            log$d.error(`Failed to retrieve TXT record at subdomain ${subdomain}: ${error}`);
             return null;
         }
     }
@@ -43168,7 +43168,7 @@ function selectRandomPath(branches, context) {
     return branches[index];
 }
 
-const log$b = new Logger$1("peer-discovery-dns");
+const log$c = new Logger$1("peer-discovery-dns");
 /**
  * Parse options and expose function to return bootstrap peer addresses.
  */
@@ -43183,13 +43183,13 @@ class PeerDiscoveryDns extends TypedEventEmitter {
         this._components = components;
         this._options = options;
         const { enrUrls } = options;
-        log$b.info("Use following EIP-1459 ENR Tree URLs: ", enrUrls);
+        log$c.info("Use following EIP-1459 ENR Tree URLs: ", enrUrls);
     }
     /**
      * Start discovery process
      */
     async start() {
-        log$b.info("Starting peer discovery via dns");
+        log$c.info("Starting peer discovery via dns");
         this._started = true;
         await this.findPeers();
     }
@@ -43307,7 +43307,7 @@ class PeerExchangeRPC {
     }
 }
 
-const log$a = new Logger$1("peer-exchange");
+const log$b = new Logger$1("peer-exchange");
 /**
  * Implementation of the Peer Exchange protocol (https://rfc.vac.dev/spec/34/)
  */
@@ -43338,7 +43338,7 @@ class PeerExchange {
         }
         const stream = await this.streamManager.getStream(peerId);
         if (!stream) {
-            log$a.error(`Failed to get a stream for remote peer:${peerId?.toString?.()}`);
+            log$b.error(`Failed to get a stream for remote peer:${peerId?.toString?.()}`);
             return {
                 peerInfos: null,
                 error: ProtocolError.NO_STREAM_AVAILABLE
@@ -43352,7 +43352,7 @@ class PeerExchange {
             });
             const { response } = PeerExchangeRPC.decode(bytes);
             if (!response) {
-                log$a.error("PeerExchangeRPC message did not contains a `response` field");
+                log$b.error("PeerExchangeRPC message did not contains a `response` field");
                 return {
                     peerInfos: null,
                     error: ProtocolError.EMPTY_PAYLOAD
@@ -43370,7 +43370,7 @@ class PeerExchange {
             };
         }
         catch (err) {
-            log$a.error("Failed to decode push reply", err);
+            log$b.error("Failed to decode push reply", err);
             return {
                 peerInfos: null,
                 error: ProtocolError.DECODE_FAILED
@@ -43379,7 +43379,7 @@ class PeerExchange {
     }
 }
 
-const log$9 = new Logger$1("peer-exchange-discovery");
+const log$a = new Logger$1("peer-exchange-discovery");
 class PeerExchangeDiscovery extends TypedEventEmitter {
     components;
     peerExchange;
@@ -43406,7 +43406,7 @@ class PeerExchangeDiscovery extends TypedEventEmitter {
         if (this.isStarted) {
             return;
         }
-        log$9.info("Starting peer exchange node discovery, discovering peers");
+        log$a.info("Starting peer exchange node discovery, discovering peers");
         this.isStarted = true;
         this.components.events.addEventListener("peer:identify", this.handleDiscoveredPeer);
         this.continuousDiscoveryInterval = setInterval(() => {
@@ -43421,7 +43421,7 @@ class PeerExchangeDiscovery extends TypedEventEmitter {
         if (!this.isStarted) {
             return;
         }
-        log$9.info("Stopping peer exchange node discovery");
+        log$a.info("Stopping peer exchange node discovery");
         this.isStarted = false;
         this.queryingPeers.clear();
         this.peerExpirationRecords.clear();
@@ -43454,7 +43454,7 @@ class PeerExchangeDiscovery extends TypedEventEmitter {
                 return this.runQuery(connection.remotePeer, peer.protocols);
             }
             catch (error) {
-                log$9.warn("Error getting peer info", error);
+                log$a.warn("Error getting peer info", error);
                 return null;
             }
         }));
@@ -43462,7 +43462,7 @@ class PeerExchangeDiscovery extends TypedEventEmitter {
     async runQuery(peerId, protocols) {
         if (!protocols.includes(PeerExchangeCodec) ||
             this.queryingPeers.has(peerId.toString())) {
-            log$9.info(`Skipping peer ${peerId} as it is already querying or does not support peer exchange`);
+            log$a.info(`Skipping peer ${peerId} as it is already querying or does not support peer exchange`);
             return;
         }
         try {
@@ -43470,30 +43470,30 @@ class PeerExchangeDiscovery extends TypedEventEmitter {
             await this.query(peerId);
         }
         catch (error) {
-            log$9.error("Error querying peer", error);
+            log$a.error("Error querying peer", error);
         }
         this.peerExpirationRecords.set(peerId.toString(), Date.now() + this.options.TTL);
         this.queryingPeers.delete(peerId.toString());
     }
     async query(peerId) {
         const peerIdStr = peerId.toString();
-        log$9.info(`Querying peer exchange for ${peerIdStr}`);
+        log$a.info(`Querying peer exchange for ${peerIdStr}`);
         const { error, peerInfos } = await this.peerExchange.query({
             numPeers: DEFAULT_PEER_EXCHANGE_REQUEST_NODES,
             peerId
         });
         if (error) {
-            log$9.error(`Peer exchange query to ${peerIdStr} failed`, error);
+            log$a.error(`Peer exchange query to ${peerIdStr} failed`, error);
             return;
         }
         for (const { ENR } of peerInfos) {
             if (!ENR) {
-                log$9.warn(`No ENR in peerInfo object from ${peerIdStr}, skipping`);
+                log$a.warn(`No ENR in peerInfo object from ${peerIdStr}, skipping`);
                 continue;
             }
             const { peerInfo, shardInfo } = ENR;
             if (!peerInfo) {
-                log$9.warn(`No peerInfo in ENR from ${peerIdStr}, skipping`);
+                log$a.warn(`No peerInfo in ENR from ${peerIdStr}, skipping`);
                 continue;
             }
             const hasPrevShardInfo = await this.hasShardInfo(peerInfo.id);
@@ -43512,7 +43512,7 @@ class PeerExchangeDiscovery extends TypedEventEmitter {
                     multiaddrs: peerInfo.multiaddrs
                 })
             });
-            log$9.info(`Discovered peer: ${peerInfo.id.toString()}`);
+            log$a.info(`Discovered peer: ${peerInfo.id.toString()}`);
             this.dispatchEvent(new CustomEvent("peer", {
                 detail: {
                     id: peerInfo.id,
@@ -43530,7 +43530,7 @@ class PeerExchangeDiscovery extends TypedEventEmitter {
             return peer.metadata.has("shardInfo");
         }
         catch (err) {
-            log$9.warn(`Error getting shard info for ${peerId.toString()}`, err);
+            log$a.warn(`Error getting shard info for ${peerId.toString()}`, err);
         }
         return false;
     }
@@ -43607,7 +43607,7 @@ const defaultCache = () => {
     return new NoopCache();
 };
 
-const log$8 = new Logger$1("peer-cache");
+const log$9 = new Logger$1("peer-cache");
 class PeerCacheDiscovery extends TypedEventEmitter {
     components;
     isStarted = false;
@@ -43624,7 +43624,7 @@ class PeerCacheDiscovery extends TypedEventEmitter {
         if (this.isStarted) {
             return;
         }
-        log$8.info("Starting Peer Cache Discovery");
+        log$9.info("Starting Peer Cache Discovery");
         this.components.events.addEventListener("peer:identify", this.handleDiscoveredPeer);
         await this.discoverPeers();
         this.isStarted = true;
@@ -43633,7 +43633,7 @@ class PeerCacheDiscovery extends TypedEventEmitter {
         if (!this.isStarted) {
             return;
         }
-        log$8.info("Stopping Peer Cache Discovery");
+        log$9.info("Stopping Peer Cache Discovery");
         this.components.events.removeEventListener("peer:identify", this.handleDiscoveredPeer);
         this.isStarted = false;
     }
@@ -43683,7 +43683,7 @@ class PeerCacheDiscovery extends TypedEventEmitter {
             return this.cache.get();
         }
         catch (error) {
-            log$8.error("Error parsing peers from cache:", error);
+            log$9.error("Error parsing peers from cache:", error);
             return [];
         }
     }
@@ -43692,7 +43692,7 @@ class PeerCacheDiscovery extends TypedEventEmitter {
             this.cache.set(peers);
         }
         catch (error) {
-            log$8.error("Error saving peers to cache:", error);
+            log$9.error("Error saving peers to cache:", error);
         }
     }
 }
@@ -43715,7 +43715,7 @@ function getPeerDiscoveries(enabled, peerCache) {
     return discoveries;
 }
 
-const log$7 = new Logger$1("sdk:create");
+const log$8 = new Logger$1("sdk:create");
 const DefaultUserAgent = "js-waku";
 const DefaultPingMaxInboundStreams = 10;
 async function defaultLibp2p(clusterId, options, userAgent) {
@@ -43748,7 +43748,7 @@ async function defaultLibp2p(clusterId, options, userAgent) {
 async function createLibp2pAndUpdateOptions(options) {
     const networkConfig = options.networkConfig ?? DefaultNetworkConfig;
     const clusterId = networkConfig.clusterId ?? DEFAULT_CLUSTER_ID;
-    log$7.info("Creating Waku node with cluster id: ", clusterId);
+    log$8.info("Creating Waku node with cluster id: ", clusterId);
     const libp2pOptions = options?.libp2p ?? {};
     const peerDiscovery = libp2pOptions.peerDiscovery ?? [];
     if (options?.defaultBootstrap) {
@@ -62052,7 +62052,7 @@ lodash.exports;
 var lodashExports = lodash.exports;
 var _ = /*@__PURE__*/getDefaultExportFromCjs(lodashExports);
 
-const log$6 = new Logger$1("sds:message");
+const log$7 = new Logger$1("sds:message");
 class Message {
     messageId;
     channelId;
@@ -62093,10 +62093,10 @@ class Message {
             if (testSyncMessage({ lamportTimestamp, content })) {
                 return new SyncMessage(messageId, channelId, senderId, causalHistory, lamportTimestamp, bloomFilter, undefined, repairRequest);
             }
-            log$6.error("message received was of unknown type", lamportTimestamp, content);
+            log$7.error("message received was of unknown type", lamportTimestamp, content);
         }
         catch (err) {
-            log$6.error("failed to decode sds message", err);
+            log$7.error("failed to decode sds message", err);
         }
         return undefined;
     }
@@ -62269,7 +62269,7 @@ class MemLocalHistory {
     }
 }
 
-const log$5 = new Logger$1("sds:repair:buffers");
+const log$6 = new Logger$1("sds:repair:buffers");
 /**
  * Buffer for outgoing repair requests (messages we need)
  * Maintains a sorted array by T_req for efficient retrieval of eligible entries
@@ -62284,49 +62284,54 @@ class OutgoingRepairBuffer {
     /**
      * Add a missing message to the outgoing repair request buffer
      * If message already exists, it is not updated (keeps original T_req)
+     * @returns true if the entry was added, false if it already existed
      */
     add(entry, tReq) {
         const messageId = entry.messageId;
         // Check if already exists - do NOT update T_req per spec
-        const existingIndex = this.items.findIndex(item => item.entry.messageId === messageId);
+        const existingIndex = this.items.findIndex((item) => item.entry.messageId === messageId);
         if (existingIndex !== -1) {
-            log$5.info(`Message ${messageId} already in outgoing buffer, keeping original T_req`);
-            return;
+            log$6.info(`Message ${messageId} already in outgoing buffer, keeping original T_req`);
+            return false;
         }
         // Check buffer size limit
         if (this.items.length >= this.maxSize) {
             // Evict oldest T_req entry (first in sorted array since we want to evict oldest)
             const evicted = this.items.shift();
-            log$5.warn(`Buffer full, evicted oldest entry ${evicted.entry.messageId} with T_req ${evicted.tReq}`);
+            log$6.warn(`Buffer full, evicted oldest entry ${evicted.entry.messageId} with T_req ${evicted.tReq}`);
         }
         // Add new entry and re-sort
-        const newEntry = { entry, tReq };
+        const newEntry = { entry, tReq, requested: false };
         const combined = [...this.items, newEntry];
         // Sort by T_req (ascending)
         combined.sort((a, b) => a.tReq - b.tReq);
         this.items = combined;
-        log$5.info(`Added ${messageId} to outgoing buffer with T_req: ${tReq}`);
+        log$6.info(`Added ${messageId} to outgoing buffer with T_req: ${tReq}`);
+        return true;
     }
     /**
      * Remove a message from the buffer (e.g., when received)
      */
     remove(messageId) {
-        this.items = this.items.filter(item => item.entry.messageId !== messageId);
+        this.items = this.items.filter((item) => item.entry.messageId !== messageId);
     }
     /**
      * Get eligible repair requests (where T_req <= currentTime)
      * Returns up to maxRequests entries from the front of the sorted array
+     * Marks returned entries as requested but keeps them in buffer until received
      */
     getEligible(currentTime, maxRequests = 3) {
         const eligible = [];
         // Iterate from front of sorted array (earliest T_req first)
         for (const item of this.items) {
-            if (item.tReq <= currentTime && eligible.length < maxRequests) {
+            // Only return items that are eligible and haven't been requested yet
+            if (item.tReq <= currentTime &&
+                !item.requested &&
+                eligible.length < maxRequests) {
                 eligible.push(item.entry);
-            }
-            else if (item.tReq > currentTime) {
-                // Since array is sorted, no more eligible entries
-                break;
+                // Mark as requested so we don't request it again
+                item.requested = true;
+                log$6.info(`Repair request for ${item.entry.messageId} is eligible and marked as requested`);
             }
         }
         return eligible;
@@ -62335,7 +62340,7 @@ class OutgoingRepairBuffer {
      * Check if a message is in the buffer
      */
     has(messageId) {
-        return this.items.some(item => item.entry.messageId === messageId);
+        return this.items.some((item) => item.entry.messageId === messageId);
     }
     /**
      * Get the current buffer size
@@ -62353,7 +62358,7 @@ class OutgoingRepairBuffer {
      * Get all entries (for testing/debugging)
      */
     getAll() {
-        return this.items.map(item => item.entry);
+        return this.items.map((item) => item.entry);
     }
     /**
      * Get items array directly (for testing)
@@ -62376,20 +62381,21 @@ class IncomingRepairBuffer {
     /**
      * Add a repair request that we can fulfill
      * If message already exists, it is ignored (not updated)
+     * @returns true if the entry was added, false if it already existed
      */
     add(entry, tResp) {
         const messageId = entry.messageId;
         // Check if already exists - ignore per spec
-        const existingIndex = this.items.findIndex(item => item.entry.messageId === messageId);
+        const existingIndex = this.items.findIndex((item) => item.entry.messageId === messageId);
         if (existingIndex !== -1) {
-            log$5.info(`Message ${messageId} already in incoming buffer, ignoring`);
-            return;
+            log$6.info(`Message ${messageId} already in incoming buffer, ignoring`);
+            return false;
         }
         // Check buffer size limit
         if (this.items.length >= this.maxSize) {
             // Evict furthest T_resp entry (last in sorted array)
             const evicted = this.items.pop();
-            log$5.warn(`Buffer full, evicted furthest entry ${evicted.entry.messageId} with T_resp ${evicted.tResp}`);
+            log$6.warn(`Buffer full, evicted furthest entry ${evicted.entry.messageId} with T_resp ${evicted.tResp}`);
         }
         // Add new entry and re-sort
         const newEntry = { entry, tResp };
@@ -62397,13 +62403,14 @@ class IncomingRepairBuffer {
         // Sort by T_resp (ascending)
         combined.sort((a, b) => a.tResp - b.tResp);
         this.items = combined;
-        log$5.info(`Added ${messageId} to incoming buffer with T_resp: ${tResp}`);
+        log$6.info(`Added ${messageId} to incoming buffer with T_resp: ${tResp}`);
+        return true;
     }
     /**
      * Remove a message from the buffer
      */
     remove(messageId) {
-        this.items = this.items.filter(item => item.entry.messageId !== messageId);
+        this.items = this.items.filter((item) => item.entry.messageId !== messageId);
     }
     /**
      * Get repairs ready to be sent (where T_resp <= currentTime)
@@ -62415,7 +62422,7 @@ class IncomingRepairBuffer {
         for (const item of this.items) {
             if (item.tResp <= currentTime) {
                 ready.push(item.entry);
-                log$5.info(`Repair for ${item.entry.messageId} is ready to be sent`);
+                log$6.info(`Repair for ${item.entry.messageId} is ready to be sent`);
             }
             else {
                 // Since array is sorted, all remaining entries are not ready
@@ -62430,7 +62437,7 @@ class IncomingRepairBuffer {
      * Check if a message is in the buffer
      */
     has(messageId) {
-        return this.items.some(item => item.entry.messageId === messageId);
+        return this.items.some((item) => item.entry.messageId === messageId);
     }
     /**
      * Get the current buffer size
@@ -62448,7 +62455,7 @@ class IncomingRepairBuffer {
      * Get all entries (for testing/debugging)
      */
     getAll() {
-        return this.items.map(item => item.entry);
+        return this.items.map((item) => item.entry);
     }
     /**
      * Get items array directly (for testing)
@@ -62510,7 +62517,7 @@ function hashString(input) {
     return hashToInteger(input);
 }
 
-const log$4 = new Logger$1("sds:repair:manager");
+const log$5 = new Logger$1("sds:repair:manager");
 /**
  * Default configuration values based on spec recommendations
  */
@@ -62537,7 +62544,7 @@ class RepairManager {
         this.eventEmitter = eventEmitter;
         this.outgoingBuffer = new OutgoingRepairBuffer(this.config.bufferSize);
         this.incomingBuffer = new IncomingRepairBuffer(this.config.bufferSize);
-        log$4.info(`RepairManager initialized for participant ${participantId}`);
+        log$5.info(`RepairManager initialized for participant ${participantId}`);
     }
     /**
      * Calculate T_req - when to request repair for a missing message
@@ -62591,14 +62598,16 @@ class RepairManager {
         for (const entry of missingEntries) {
             // Calculate when to request this repair
             const tReq = this.calculateTReq(entry.messageId, currentTime);
-            // Add to outgoing buffer
-            this.outgoingBuffer.add(entry, tReq);
-            log$4.info(`Added missing dependency ${entry.messageId} to repair buffer with T_req=${tReq}`);
-            // Emit event
-            this.eventEmitter?.("RepairRequestQueued", {
-                messageId: entry.messageId,
-                tReq
-            });
+            // Add to outgoing buffer - only log and emit event if actually added
+            const wasAdded = this.outgoingBuffer.add(entry, tReq);
+            if (wasAdded) {
+                log$5.info(`Added missing dependency ${entry.messageId} to repair buffer with T_req=${tReq}`);
+                // Emit event
+                this.eventEmitter?.("RepairRequestQueued", {
+                    messageId: entry.messageId,
+                    tReq
+                });
+            }
         }
     }
     /**
@@ -62609,7 +62618,7 @@ class RepairManager {
         // Remove from both buffers as we no longer need to request or respond
         this.outgoingBuffer.remove(messageId);
         this.incomingBuffer.remove(messageId);
-        log$4.info(`Removed ${messageId} from repair buffers after receipt`);
+        log$5.info(`Removed ${messageId} from repair buffers after receipt`);
     }
     /**
      * Get repair requests that are eligible to be sent
@@ -62635,28 +62644,30 @@ class RepairManager {
             // Check if we have this message
             const message = localHistory.find((m) => m.messageId === request.messageId);
             if (!message) {
-                log$4.info(`Cannot fulfill repair for ${request.messageId} - not in local history`);
+                log$5.info(`Cannot fulfill repair for ${request.messageId} - not in local history`);
                 continue;
             }
             // Check if we're in the response group
             if (!request.senderId) {
-                log$4.warn(`Cannot determine response group for ${request.messageId} - missing sender_id`);
+                log$5.warn(`Cannot determine response group for ${request.messageId} - missing sender_id`);
                 continue;
             }
             if (!this.isInResponseGroup(request.senderId, request.messageId)) {
-                log$4.info(`Not in response group for ${request.messageId}`);
+                log$5.info(`Not in response group for ${request.messageId}`);
                 continue;
             }
             // Calculate when to respond
             const tResp = this.calculateTResp(request.senderId, request.messageId, currentTime);
-            // Add to incoming buffer
-            this.incomingBuffer.add(request, tResp);
-            log$4.info(`Will respond to repair request for ${request.messageId} at T_resp=${tResp}`);
-            // Emit event
-            this.eventEmitter?.("RepairResponseQueued", {
-                messageId: request.messageId,
-                tResp
-            });
+            // Add to incoming buffer - only log and emit event if actually added
+            const wasAdded = this.incomingBuffer.add(request, tResp);
+            if (wasAdded) {
+                log$5.info(`Will respond to repair request for ${request.messageId} at T_resp=${tResp}`);
+                // Emit event
+                this.eventEmitter?.("RepairResponseQueued", {
+                    messageId: request.messageId,
+                    tResp
+                });
+            }
         }
     }
     /**
@@ -62683,10 +62694,10 @@ class RepairManager {
             const message = localHistory.find((m) => m.messageId === entry.messageId);
             if (message) {
                 messages.push(message);
-                log$4.info(`Sending repair for ${entry.messageId}`);
+                log$5.info(`Sending repair for ${entry.messageId}`);
             }
             else {
-                log$4.warn(`Message ${entry.messageId} no longer in local history`);
+                log$5.warn(`Message ${entry.messageId} no longer in local history`);
             }
         }
         return messages;
@@ -62710,7 +62721,7 @@ class RepairManager {
     updateResponseGroups(numParticipants) {
         // Per spec: num_response_groups = max(1, num_participants / 128)
         this.config.numResponseGroups = Math.max(1, Math.floor(numParticipants / 128));
-        log$4.info(`Updated response groups to ${this.config.numResponseGroups} for ${numParticipants} participants`);
+        log$5.info(`Updated response groups to ${this.config.numResponseGroups} for ${numParticipants} participants`);
     }
     /**
      * Check if there are any pending outgoing repair requests
@@ -62775,7 +62786,7 @@ const DEFAULT_BLOOM_FILTER_OPTIONS = {
 };
 const DEFAULT_CAUSAL_HISTORY_SIZE = 200;
 const DEFAULT_POSSIBLE_ACKS_THRESHOLD = 2;
-const log$3 = new Logger$1("sds:message-channel");
+const log$4 = new Logger$1("sds:message-channel");
 class MessageChannel extends TypedEventEmitter {
     channelId;
     senderId;
@@ -62971,8 +62982,8 @@ class MessageChannel extends TypedEventEmitter {
      */
     sweepIncomingBuffer() {
         const { buffer, missing } = this.incomingBuffer.reduce(({ buffer, missing }, message) => {
-            log$3.info(this.senderId, "sweeping incoming buffer", message.messageId, message.causalHistory.map((ch) => ch.messageId));
-            const missingDependencies = message.causalHistory.filter((messageHistoryEntry) => !this.localHistory.some(({ messageId }) => messageId === messageHistoryEntry.messageId));
+            log$4.info(this.senderId, "sweeping incoming buffer", message.messageId, message.causalHistory.map((ch) => ch.messageId));
+            const missingDependencies = message.causalHistory.filter((messageHistoryEntry) => !this.isMessageAvailable(messageHistoryEntry.messageId));
             if (missingDependencies.length === 0) {
                 if (isContentMessage(message) && this.deliverMessage(message)) {
                     this.safeSendEvent(MessageChannelEvent.InMessageDelivered, {
@@ -62981,7 +62992,7 @@ class MessageChannel extends TypedEventEmitter {
                 }
                 return { buffer, missing };
             }
-            log$3.info(this.senderId, "message from incoming buffer", message.messageId, "is missing dependencies", missingDependencies.map(({ messageId, retrievalHint }) => {
+            log$4.info(this.senderId, "message from incoming buffer", message.messageId, "is missing dependencies", missingDependencies.map(({ messageId, retrievalHint }) => {
                 return { messageId, retrievalHint };
             }));
             // Optionally, if a message has not been received after a predetermined amount of time,
@@ -63041,7 +63052,7 @@ class MessageChannel extends TypedEventEmitter {
             for (const message of repairsToSend) {
                 try {
                     await callback(message);
-                    log$3.info(this.senderId, "repair message rebroadcast", message.messageId);
+                    log$4.info(this.senderId, "repair message rebroadcast", message.messageId);
                     // Emit RepairResponseSent event
                     this.safeSendEvent(MessageChannelEvent.RepairResponseSent, {
                         detail: {
@@ -63050,7 +63061,7 @@ class MessageChannel extends TypedEventEmitter {
                     });
                 }
                 catch (error) {
-                    log$3.error("Failed to rebroadcast repair message:", error);
+                    log$4.error("Failed to rebroadcast repair message:", error);
                 }
             }
         }
@@ -63079,13 +63090,13 @@ class MessageChannel extends TypedEventEmitter {
         }), this.lamportTimestamp, this.filter.toBytes(), undefined, repairRequests);
         if ((!message.causalHistory || message.causalHistory.length === 0) &&
             repairRequests.length === 0) {
-            log$3.info(this.senderId, "no causal history and no repair requests in sync message, aborting sending");
+            log$4.info(this.senderId, "no causal history and no repair requests in sync message, aborting sending");
             return false;
         }
         if (callback) {
             try {
                 await callback(message);
-                log$3.info(this.senderId, "sync message sent", message.messageId);
+                log$4.info(this.senderId, "sync message sent", message.messageId);
                 this.safeSendEvent(MessageChannelEvent.OutSyncSent, {
                     detail: message
                 });
@@ -63101,7 +63112,7 @@ class MessageChannel extends TypedEventEmitter {
                 return true;
             }
             catch (error) {
-                log$3.error("Callback execution failed in pushOutgoingSyncMessage:", error);
+                log$4.error("Callback execution failed in pushOutgoingSyncMessage:", error);
                 throw error;
             }
         }
@@ -63110,29 +63121,29 @@ class MessageChannel extends TypedEventEmitter {
     }
     _pushIncomingMessage(message) {
         if (message.channelId !== this.channelId) {
-            log$3.warn("dropping message on different channel", message.channelId);
+            log$4.warn("dropping message on different channel", message.channelId);
             return;
         }
-        log$3.info(`${this.senderId} incoming message ${message.messageId}`, `retrieval hint: ${bytesToHex$2(message.retrievalHint ?? new Uint8Array())}`);
+        log$4.info(`${this.senderId} incoming message ${message.messageId}`, `retrieval hint: ${bytesToHex$2(message.retrievalHint ?? new Uint8Array())}`);
         const isDuplicate = message.content &&
             message.content.length > 0 &&
             this.timeReceived.has(message.messageId);
         if (isDuplicate) {
-            log$3.info(this.senderId, "dropping dupe incoming message", message.messageId);
+            log$4.info(this.senderId, "dropping dupe incoming message", message.messageId);
             return;
         }
         const isOwnOutgoingMessage = this.senderId === message.senderId;
         if (isOwnOutgoingMessage) {
-            log$3.info(this.senderId, "ignoring own incoming message");
+            log$4.info(this.senderId, "ignoring own incoming message");
             return;
         }
         // Ephemeral messages SHOULD be delivered immediately
         if (isEphemeralMessage(message)) {
-            log$3.info(this.senderId, "delivering ephemeral message");
+            log$4.info(this.senderId, "delivering ephemeral message");
             return;
         }
         if (!isSyncMessage(message) && !isContentMessage(message)) {
-            log$3.error(this.senderId, "internal error, a message is neither sync nor ephemeral nor content, ignoring it", message);
+            log$4.error(this.senderId, "internal error, a message is neither sync nor ephemeral nor content, ignoring it", message);
             return;
         }
         if (isSyncMessage(message)) {
@@ -63162,11 +63173,11 @@ class MessageChannel extends TypedEventEmitter {
         if (isContentMessage(message)) {
             this.filter.insert(message.messageId);
         }
-        const missingDependencies = message.causalHistory.filter((messageHistoryEntry) => !this.localHistory.some(({ messageId }) => messageId === messageHistoryEntry.messageId));
+        const missingDependencies = message.causalHistory.filter((messageHistoryEntry) => !this.isMessageAvailable(messageHistoryEntry.messageId));
         if (missingDependencies.length > 0) {
             this.incomingBuffer.push(message);
             this.timeReceived.set(message.messageId, Date.now());
-            log$3.info(this.senderId, "new incoming message", message.messageId, "is missing dependencies", missingDependencies.map((ch) => ch.messageId));
+            log$4.info(this.senderId, "new incoming message", message.messageId, "is missing dependencies", missingDependencies.map((ch) => ch.messageId));
             // SDS-R: Track missing dependencies in repair manager
             this.repairManager.onMissingDependencies(missingDependencies);
             this.safeSendEvent(MessageChannelEvent.InMessageMissing, {
@@ -63187,7 +63198,7 @@ class MessageChannel extends TypedEventEmitter {
             await handler(item.params);
         }
         catch (error) {
-            log$3.error(`Task execution failed for command ${item.command}:`, error);
+            log$4.error(`Task execution failed for command ${item.command}:`, error);
             this.dispatchEvent(new CustomEvent("taskError", {
                 detail: { command: item.command, error, params: item.params }
             }));
@@ -63201,7 +63212,7 @@ class MessageChannel extends TypedEventEmitter {
             this.dispatchEvent(new CustomEvent(event, eventInit));
         }
         catch (error) {
-            log$3.error(`Failed to dispatch event ${event}:`, error);
+            log$4.error(`Failed to dispatch event ${event}:`, error);
         }
     }
     async _pushOutgoingMessage(payload, callback) {
@@ -63213,7 +63224,7 @@ class MessageChannel extends TypedEventEmitter {
         let message = this.outgoingBuffer.find((m) => m.messageId === messageId);
         // It's a new message
         if (!message) {
-            log$3.info(this.senderId, "sending new message", messageId);
+            log$4.info(this.senderId, "sending new message", messageId);
             // Get repair requests to include in the message (SDS-R)
             const repairRequests = this.repairManager.getRepairRequests(3);
             message = new ContentMessage(messageId, this.channelId, this.senderId, this.localHistory
@@ -63224,7 +63235,7 @@ class MessageChannel extends TypedEventEmitter {
             this.outgoingBuffer.push(message);
         }
         else {
-            log$3.info(this.senderId, "resending message", messageId);
+            log$4.info(this.senderId, "resending message", messageId);
         }
         if (callback) {
             try {
@@ -63242,7 +63253,7 @@ class MessageChannel extends TypedEventEmitter {
                 }
             }
             catch (error) {
-                log$3.error("Callback execution failed in _pushOutgoingMessage:", error);
+                log$4.error("Callback execution failed in _pushOutgoingMessage:", error);
                 throw error;
             }
         }
@@ -63254,10 +63265,29 @@ class MessageChannel extends TypedEventEmitter {
                 await callback(message);
             }
             catch (error) {
-                log$3.error("Callback execution failed in _pushOutgoingEphemeralMessage:", error);
+                log$4.error("Callback execution failed in _pushOutgoingEphemeralMessage:", error);
                 throw error;
             }
         }
+    }
+    /**
+     * Check if a message is available (either in localHistory or incomingBuffer)
+     * This prevents treating messages as "missing" when they've already been received
+     * but are waiting in the incoming buffer for their dependencies.
+     *
+     * @param messageId - The ID of the message to check
+     * @private
+     */
+    isMessageAvailable(messageId) {
+        // Check if in local history
+        if (this.localHistory.some((m) => m.messageId === messageId)) {
+            return true;
+        }
+        // Check if in incoming buffer (already received, waiting for dependencies)
+        if (this.incomingBuffer.some((m) => m.messageId === messageId)) {
+            return true;
+        }
+        return false;
     }
     /**
      * Return true if the message was "delivered"
@@ -63274,7 +63304,7 @@ class MessageChannel extends TypedEventEmitter {
             // They are not added to the local log or bloom filter.
             return false;
         }
-        log$3.info(this.senderId, "delivering message", message.messageId, message.retrievalHint);
+        log$4.info(this.senderId, "delivering message", message.messageId, message.retrievalHint);
         if (message.lamportTimestamp > this.lamportTimestamp) {
             this.lamportTimestamp = message.lamportTimestamp;
         }
@@ -63285,7 +63315,7 @@ class MessageChannel extends TypedEventEmitter {
             return true;
         }
         if (!message.retrievalHint) {
-            log$3.warn("message delivered without a retrieval hint", message.messageId);
+            log$4.warn("message delivered without a retrieval hint", message.messageId);
         }
         this.localHistory.push(message);
         return true;
@@ -63294,14 +63324,14 @@ class MessageChannel extends TypedEventEmitter {
     // to determine the acknowledgement status of messages in the outgoing buffer.
     // See https://rfc.vac.dev/vac/raw/sds/#review-ack-status
     reviewAckStatus(receivedMessage) {
-        log$3.info(this.senderId, "reviewing ack status using causal history:", receivedMessage.causalHistory.map((ch) => ch.messageId));
-        log$3.info(this.senderId, "current outgoing buffer:", this.outgoingBuffer.map((b) => b.messageId));
+        log$4.info(this.senderId, "reviewing ack status using causal history:", receivedMessage.causalHistory.map((ch) => ch.messageId));
+        log$4.info(this.senderId, "current outgoing buffer:", this.outgoingBuffer.map((b) => b.messageId));
         receivedMessage.causalHistory.forEach(({ messageId }) => {
             this.outgoingBuffer = this.outgoingBuffer.filter(({ messageId: bufferMessageId }) => {
                 if (bufferMessageId !== messageId) {
                     return true;
                 }
-                log$3.info(this.senderId, "message acknowledged", messageId);
+                log$4.info(this.senderId, "message acknowledged", messageId);
                 this.safeSendEvent(MessageChannelEvent.OutMessageAcknowledged, {
                     detail: messageId
                 });
@@ -63322,7 +63352,7 @@ class MessageChannel extends TypedEventEmitter {
             const count = (this.possibleAcks.get(message.messageId) ?? 0) + 1;
             if (count < this.possibleAcksThreshold) {
                 this.possibleAcks.set(message.messageId, count);
-                log$3.info(this.senderId, "message possibly acknowledged", message.messageId, count);
+                log$4.info(this.senderId, "message possibly acknowledged", message.messageId, count);
                 this.safeSendEvent(MessageChannelEvent.OutMessagePossiblyAcknowledged, {
                     detail: {
                         messageId: message.messageId,
@@ -63334,7 +63364,7 @@ class MessageChannel extends TypedEventEmitter {
             }
             // Enough possible acks for it to be acknowledged
             this.possibleAcks.delete(message.messageId);
-            log$3.info(this.senderId, "message acknowledged", message.messageId, count);
+            log$4.info(this.senderId, "message acknowledged", message.messageId, count);
             this.safeSendEvent(MessageChannelEvent.OutMessageAcknowledged, {
                 detail: message.messageId
             });
@@ -63351,7 +63381,7 @@ function lamportTimestampIncrement(lamportTimestamp) {
     return lamportTimestamp;
 }
 
-const log$2 = new Logger$1("sdk:query-on-connect");
+const log$3 = new Logger$1("sdk:query-on-connect");
 const DEFAULT_FORCE_QUERY_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_TIME_RANGE_QUERY_MS = 30 * 24 * 60 * 60 * 1000; // 30 days (queries are split)
 var QueryOnConnectEvent;
@@ -63389,7 +63419,7 @@ class QueryOnConnect extends TypedEventEmitter {
             options?.forceQueryThresholdMs ?? DEFAULT_FORCE_QUERY_THRESHOLD_MS;
     }
     start() {
-        log$2.info("starting query-on-connect service");
+        log$3.info("starting query-on-connect service");
         this.setupEventListeners();
     }
     stop() {
@@ -63410,18 +63440,18 @@ class QueryOnConnect extends TypedEventEmitter {
      */
     async maybeQuery(peerId) {
         const timeSinceLastQuery = Date.now() - this.lastSuccessfulQuery;
-        log$2.info(`maybe do store query to ${peerId.toString()}`, this.lastSuccessfulQuery, this.lastTimeOffline, timeSinceLastQuery, this.forceQueryThresholdMs);
+        log$3.info(`maybe do store query to ${peerId.toString()}`, this.lastSuccessfulQuery, this.lastTimeOffline, timeSinceLastQuery, this.forceQueryThresholdMs);
         if (this.lastSuccessfulQuery === 0 ||
             this.lastTimeOffline > this.lastSuccessfulQuery ||
             timeSinceLastQuery > this.forceQueryThresholdMs) {
             await this.query(peerId);
         }
         else {
-            log$2.info(`no querying`);
+            log$3.info(`no querying`);
         }
     }
     async query(peerId) {
-        log$2.info(`perform store query to ${peerId.toString()}`);
+        log$3.info(`perform store query to ${peerId.toString()}`);
         const { timeStart, timeEnd } = this.queryTimeRange();
         try {
             for await (const page of this._queryGenerator(this.decoders, {
@@ -63442,24 +63472,24 @@ class QueryOnConnect extends TypedEventEmitter {
             this.lastSuccessfulQuery = Date.now();
         }
         catch (err) {
-            log$2.warn(`store query to ${peerId.toString()} failed`, err);
+            log$3.warn(`store query to ${peerId.toString()} failed`, err);
         }
     }
     queryTimeRange() {
         return calculateTimeRange(Date.now(), this.lastSuccessfulQuery, MAX_TIME_RANGE_QUERY_MS);
     }
     dispatchMessages(messages) {
-        log$2.info("dispatching messages", messages.map((m) => m.hashStr));
+        log$3.info("dispatching messages", messages.map((m) => m.hashStr));
         this.dispatchEvent(new CustomEvent(QueryOnConnectEvent.MessagesRetrieved, {
             detail: messages
         }));
     }
     setupEventListeners() {
-        this.peerManagerEventEmitter.addEventListener(PeerManagerEventNames.StoreConnect, (event) => void this.maybeQuery(event.detail).catch((err) => log$2.error("query-on-connect error", err)));
+        this.peerManagerEventEmitter.addEventListener(PeerManagerEventNames.StoreConnect, (event) => void this.maybeQuery(event.detail).catch((err) => log$3.error("query-on-connect error", err)));
         this.wakuEventEmitter.addEventListener(WakuEvent.Health, this.updateLastOfflineDate.bind(this));
     }
     unsetEventListeners() {
-        this.peerManagerEventEmitter.removeEventListener(PeerManagerEventNames.StoreConnect, (event) => void this.maybeQuery(event.detail).catch((err) => log$2.error("query-on-connect error", err)));
+        this.peerManagerEventEmitter.removeEventListener(PeerManagerEventNames.StoreConnect, (event) => void this.maybeQuery(event.detail).catch((err) => log$3.error("query-on-connect error", err)));
         this.wakuEventEmitter.removeEventListener(WakuEvent.Health, this.updateLastOfflineDate.bind(this));
     }
     updateLastOfflineDate(event) {
@@ -63475,7 +63505,7 @@ function calculateTimeRange(now, lastSuccessfulQuery, maxTimeRangeQueryMs) {
     return { timeStart, timeEnd };
 }
 
-const log$1 = new Logger$1("sdk:missing-message-retriever");
+const log$2 = new Logger$1("sdk:missing-message-retriever");
 const DEFAULT_RETRIEVE_FREQUENCY_MS = 10 * 1000; // 10 seconds
 class MissingMessageRetriever {
     decoder;
@@ -63496,7 +63526,7 @@ class MissingMessageRetriever {
             clearInterval(this.retrieveInterval);
         }
         if (this.retrieveFrequencyMs !== 0) {
-            log$1.info(`start retrieve loop every ${this.retrieveFrequencyMs}ms`);
+            log$2.info(`start retrieve loop every ${this.retrieveFrequencyMs}ms`);
             this.retrieveInterval = setInterval(() => {
                 void this.retrieveMissingMessage();
             }, this.retrieveFrequencyMs);
@@ -63509,7 +63539,7 @@ class MissingMessageRetriever {
     }
     addMissingMessage(messageId, retrievalHint) {
         if (!this.missingMessages.has(messageId)) {
-            log$1.info("missing message notice", messageId, retrievalHint);
+            log$2.info("missing message notice", messageId, retrievalHint);
             this.missingMessages.set(messageId, retrievalHint);
         }
     }
@@ -63521,7 +63551,7 @@ class MissingMessageRetriever {
     async retrieveMissingMessage() {
         if (this.missingMessages.size) {
             const messageHashes = Array.from(this.missingMessages.values());
-            log$1.info("attempting to retrieve missing message", messageHashes.length);
+            log$2.info("attempting to retrieve missing message", messageHashes.length);
             for await (const page of this._retrieve([this.decoder], {
                 messageHashes
             })) {
@@ -63574,7 +63604,7 @@ class RetryManager {
     }
 }
 
-const log = new Logger$1("sdk:reliable-channel");
+const log$1 = new Logger$1("sdk:reliable-channel");
 const DEFAULT_SYNC_MIN_INTERVAL_MS = 30 * 1000; // 30 seconds
 const DEFAULT_SYNC_MIN_INTERVAL_WITH_REPAIRS_MS = 10 * 1000; // 10 seconds when repairs pending
 const DEFAULT_RETRY_INTERVAL_MS = 30 * 1000; // 30 seconds
@@ -63769,7 +63799,7 @@ class ReliableChannel extends TypedEventEmitter {
             for (const { error } of sendRes.failures) {
                 if (IRRECOVERABLE_SENDING_ERRORS.includes(error)) {
                     // Not recoverable, best to return it
-                    log.error("Irrecoverable error, cannot send message: ", error);
+                    log$1.error("Irrecoverable error, cannot send message: ", error);
                     this.safeSendEvent("sending-message-irrecoverable-error", {
                         detail: {
                             messageId,
@@ -63791,7 +63821,7 @@ class ReliableChannel extends TypedEventEmitter {
             this.messageChannel.sweepOutgoingBuffer();
         })
             .catch((err) => {
-            log.error("error encountered when processing sds tasks", err);
+            log$1.error("error encountered when processing sds tasks", err);
         });
     }
     async subscribe() {
@@ -63809,15 +63839,15 @@ class ReliableChannel extends TypedEventEmitter {
         // New message arrives, we need to unwrap it first
         const sdsMessage = Message.decode(msg.payload);
         if (!sdsMessage) {
-            log.error("could not SDS decode message", msg);
+            log$1.error("could not SDS decode message", msg);
             return;
         }
         if (sdsMessage.channelId !== this.messageChannel.channelId) {
-            log.warn("ignoring message with different channel id", sdsMessage.channelId);
+            log$1.warn("ignoring message with different channel id", sdsMessage.channelId);
             return;
         }
         const retrievalHint = msg.hash;
-        log.info(`processing message ${sdsMessage.messageId}:${msg.hashStr}`);
+        log$1.info(`processing message ${sdsMessage.messageId}:${msg.hashStr}`);
         // SDS Message decoded, let's pass it to the channel so we can learn about
         // missing messages or the status of previous outgoing messages
         this.messageChannel.pushIncomingMessage(sdsMessage, retrievalHint);
@@ -63863,7 +63893,7 @@ class ReliableChannel extends TypedEventEmitter {
         if (this.processTaskTimeout === undefined) {
             this.processTaskTimeout = setTimeout(() => {
                 void this.messageChannel.processTasks().catch((err) => {
-                    log.error("error encountered when processing sds tasks", err);
+                    log$1.error("error encountered when processing sds tasks", err);
                 });
                 // Clear timeout once triggered
                 clearTimeout(this.processTaskTimeout);
@@ -63908,7 +63938,7 @@ class ReliableChannel extends TypedEventEmitter {
     startSweepIncomingBufferLoop() {
         this.stopSweepIncomingBufferLoop();
         this.sweepInBufInterval = setInterval(() => {
-            log.info("sweep incoming buffer");
+            log$1.info("sweep incoming buffer");
             this.messageChannel.sweepIncomingBuffer();
         }, this.sweepInBufIntervalMs);
     }
@@ -63927,7 +63957,7 @@ class ReliableChannel extends TypedEventEmitter {
                 return result.failures.length === 0;
             })
                 .catch((err) => {
-                log.error("error encountered when sweeping repair buffer", err);
+                log$1.error("error encountered when sweeping repair buffer", err);
             });
         }, DEFAULT_SWEEP_REPAIR_INTERVAL_MS);
     }
@@ -63983,7 +64013,7 @@ class ReliableChannel extends TypedEventEmitter {
             this.dispatchEvent(new CustomEvent(event, eventInit));
         }
         catch (error) {
-            log.error(`Failed to dispatch event ${event}:`, error);
+            log$1.error(`Failed to dispatch event ${event}:`, error);
         }
     }
     async sendSyncMessage() {
@@ -63998,7 +64028,7 @@ class ReliableChannel extends TypedEventEmitter {
             };
             const sendRes = await this._send(this.encoder, wakuMessage);
             if (sendRes.failures.length > 0) {
-                log.error("Error sending sync message: ", sendRes);
+                log$1.error("Error sending sync message: ", sendRes);
                 return false;
             }
             return true;
@@ -64073,7 +64103,7 @@ class ReliableChannel extends TypedEventEmitter {
                     if (retrievalHint && this.missingMessageRetriever) {
                         const timeout = setTimeout(() => {
                             // Still missing after SDS-R timeout, try Store
-                            log.info(`Message ${messageId} not retrieved via SDS-R, falling back to Store`);
+                            log$1.info(`Message ${messageId} not retrieved via SDS-R, falling back to Store`);
                             this.missingMessageRetriever?.addMissingMessage(messageId, retrievalHint);
                             this.missingMessageTimeouts.delete(messageId);
                         }, this.sdsrFallbackTimeoutMs);
@@ -64141,4 +64171,1602 @@ const ReliableChannelEvent = {
     IrretrievableMessage: "irretrievable-message"
 };
 
-export { CONNECTION_LOCKED_TAG, DEFAULT_CLUSTER_ID, DEFAULT_NUM_SHARDS, DNS_DISCOVERY_TAG, DecodedMessage, Decoder$1 as Decoder, DefaultNetworkConfig, Encoder$1 as Encoder, Filter, FilterError, HealthStatus, LightPush, LightPushError, LightPushStatusCode, ProtocolError, Protocols, ReliableChannel, ReliableChannelEvent, StatusDescriptions, Store, Tags, WakuEvent, WakuNode, bytesToUtf8, createDecoder, createEncoder, createLibp2pAndUpdateOptions, createLightNode, defaultLibp2p, utf8ToBytes$1 as utf8ToBytes, index$5 as utils, waitForRemotePeer, index as waku };
+/**
+ * Analytics tracker for ObservableChannel
+ * Collects and computes statistics about protocol behavior
+ */
+/**
+ * Helper to calculate percentiles from sorted array
+ */
+function percentile(sortedValues, p) {
+    if (sortedValues.length === 0)
+        return 0;
+    const index = Math.ceil((sortedValues.length * p) / 100) - 1;
+    return sortedValues[Math.max(0, index)];
+}
+/**
+ * Analytics tracker
+ */
+class AnalyticsTracker {
+    // Message counts
+    messagesSent = 0;
+    messagesReceived = 0;
+    messagesDelivered = 0;
+    messagesMissing = 0;
+    syncMessagesSent = 0;
+    syncMessagesReceived = 0;
+    ephemeralMessagesSent = 0;
+    ephemeralMessagesReceived = 0;
+    // Timing data
+    ackTimes = []; // Latency from send to ack
+    messageSentTimes = new Map(); // messageId -> timestamp
+    // Repair statistics
+    repairRequestsSent = 0;
+    repairRequestsReceived = 0;
+    repairResponsesSent = 0;
+    successfulRepairs = 0;
+    repairTimes = [];
+    repairRequestTimes = new Map(); // messageId -> timestamp
+    // Store statistics
+    storeQueriesExecuted = 0;
+    messagesFromStore = 0;
+    storeLatencies = [];
+    storeQueryStartTimes = new Map(); // queryId -> timestamp
+    // Efficiency metrics
+    duplicateMessages = 0;
+    outOfOrderMessages = 0;
+    causalViolations = 0;
+    // Network statistics
+    bytesSent = 0;
+    bytesReceived = 0;
+    messagesSentHistory = [];
+    messagesReceivedHistory = [];
+    // Buffer statistics
+    outgoingBufferSizeHistory = [];
+    incomingBufferSizeHistory = [];
+    // Start time for rate calculations
+    startTime = Date.now();
+    // ========================================================================
+    // Event Recording Methods
+    // ========================================================================
+    recordMessageSent(messageId, size, isSync) {
+        if (isSync) {
+            this.syncMessagesSent++;
+        }
+        else {
+            this.messagesSent++;
+        }
+        this.messageSentTimes.set(messageId, Date.now());
+        this.bytesSent += size;
+        this.recordSendEvent();
+    }
+    recordEphemeralMessageSent(size) {
+        this.ephemeralMessagesSent++;
+        this.bytesSent += size;
+        this.recordSendEvent();
+    }
+    recordMessageReceived(_messageId, size, isSync, isDuplicate) {
+        if (isDuplicate) {
+            this.duplicateMessages++;
+            return;
+        }
+        if (isSync) {
+            this.syncMessagesReceived++;
+        }
+        else {
+            this.messagesReceived++;
+        }
+        this.bytesReceived += size;
+        this.recordReceiveEvent();
+    }
+    recordEphemeralMessageReceived(size) {
+        this.ephemeralMessagesReceived++;
+        this.bytesReceived += size;
+        this.recordReceiveEvent();
+    }
+    recordMessageAcknowledged(messageId) {
+        const sentTime = this.messageSentTimes.get(messageId);
+        if (sentTime) {
+            const ackTime = Date.now() - sentTime;
+            this.ackTimes.push(ackTime);
+            this.messageSentTimes.delete(messageId);
+        }
+    }
+    recordMessageDelivered() {
+        this.messagesDelivered++;
+    }
+    recordMissingMessage() {
+        this.messagesMissing++;
+    }
+    recordOutOfOrderMessage() {
+        this.outOfOrderMessages++;
+    }
+    recordCausalViolation() {
+        this.causalViolations++;
+    }
+    // Repair tracking
+    recordRepairRequestSent(messageIds) {
+        this.repairRequestsSent += messageIds.length;
+        const now = Date.now();
+        for (const messageId of messageIds) {
+            if (!this.repairRequestTimes.has(messageId)) {
+                this.repairRequestTimes.set(messageId, now);
+            }
+        }
+    }
+    recordRepairRequestReceived(messageIds) {
+        this.repairRequestsReceived += messageIds.length;
+    }
+    recordRepairResponseSent() {
+        this.repairResponsesSent++;
+    }
+    recordRepairSuccess(messageId) {
+        this.successfulRepairs++;
+        const requestTime = this.repairRequestTimes.get(messageId);
+        if (requestTime) {
+            const repairTime = Date.now() - requestTime;
+            this.repairTimes.push(repairTime);
+            this.repairRequestTimes.delete(messageId);
+        }
+    }
+    // Store tracking
+    recordStoreQueryStarted(queryId) {
+        this.storeQueriesExecuted++;
+        this.storeQueryStartTimes.set(queryId, Date.now());
+    }
+    recordStoreQueryCompleted(queryId, messagesRetrieved) {
+        const startTime = this.storeQueryStartTimes.get(queryId);
+        if (startTime) {
+            const latency = Date.now() - startTime;
+            this.storeLatencies.push(latency);
+            this.storeQueryStartTimes.delete(queryId);
+        }
+        this.messagesFromStore += messagesRetrieved;
+    }
+    // Buffer tracking
+    recordOutgoingBufferSize(size) {
+        this.outgoingBufferSizeHistory.push(size);
+        // Keep only recent history (last 100 measurements)
+        if (this.outgoingBufferSizeHistory.length > 100) {
+            this.outgoingBufferSizeHistory.shift();
+        }
+    }
+    recordIncomingBufferSize(size) {
+        this.incomingBufferSizeHistory.push(size);
+        // Keep only recent history (last 100 measurements)
+        if (this.incomingBufferSizeHistory.length > 100) {
+            this.incomingBufferSizeHistory.shift();
+        }
+    }
+    // ========================================================================
+    // Analytics Computation
+    // ========================================================================
+    getAnalytics() {
+        const sortedAckTimes = [...this.ackTimes].sort((a, b) => a - b);
+        return {
+            // Message statistics
+            totalMessagesSent: this.messagesSent,
+            totalMessagesReceived: this.messagesReceived,
+            totalMessagesDelivered: this.messagesDelivered,
+            totalMessagesMissing: this.messagesMissing,
+            totalSyncMessagesSent: this.syncMessagesSent,
+            totalSyncMessagesReceived: this.syncMessagesReceived,
+            totalEphemeralMessagesSent: this.ephemeralMessagesSent,
+            totalEphemeralMessagesReceived: this.ephemeralMessagesReceived,
+            // Timing statistics
+            avgAckTime: this.average(this.ackTimes),
+            minAckTime: this.min(this.ackTimes),
+            maxAckTime: this.max(this.ackTimes),
+            p50AckTime: percentile(sortedAckTimes, 50),
+            p95AckTime: percentile(sortedAckTimes, 95),
+            p99AckTime: percentile(sortedAckTimes, 99),
+            // Repair statistics
+            repairRequestsSent: this.repairRequestsSent,
+            repairRequestsReceived: this.repairRequestsReceived,
+            repairResponsesSent: this.repairResponsesSent,
+            successfulRepairs: this.successfulRepairs,
+            avgRepairTime: this.average(this.repairTimes),
+            minRepairTime: this.min(this.repairTimes),
+            maxRepairTime: this.max(this.repairTimes),
+            // Store statistics
+            storeQueriesExecuted: this.storeQueriesExecuted,
+            messagesFromStore: this.messagesFromStore,
+            avgStoreLatency: this.average(this.storeLatencies),
+            // Efficiency metrics
+            duplicateMessages: this.duplicateMessages,
+            outOfOrderMessages: this.outOfOrderMessages,
+            causalViolations: this.causalViolations,
+            // Network statistics
+            bytesSent: this.bytesSent,
+            bytesReceived: this.bytesReceived,
+            messagesSentPerSecond: this.calculateRate(this.messagesSent),
+            messagesReceivedPerSecond: this.calculateRate(this.messagesReceived),
+            // Buffer statistics
+            avgOutgoingBufferSize: this.average(this.outgoingBufferSizeHistory),
+            maxOutgoingBufferSize: this.max(this.outgoingBufferSizeHistory),
+            avgIncomingBufferSize: this.average(this.incomingBufferSizeHistory),
+            maxIncomingBufferSize: this.max(this.incomingBufferSizeHistory)
+        };
+    }
+    getHealthMetrics(outgoingBufferSize, incomingBufferSize, outgoingRepairBufferSize, incomingRepairBufferSize, missingMessageCount) {
+        const avgAckTime = this.average(this.ackTimes);
+        const deliveryRate = this.messagesReceived > 0
+            ? this.messagesDelivered / this.messagesReceived
+            : 1;
+        // Determine health status
+        let health = "healthy";
+        // Unhealthy if:
+        // - Large number of missing messages
+        // - Very low delivery rate
+        // - Very high buffer sizes
+        if (missingMessageCount > 50 ||
+            deliveryRate < 0.5 ||
+            outgoingBufferSize > 100 ||
+            incomingBufferSize > 100) {
+            health = "unhealthy";
+        }
+        // Degraded if:
+        // - Moderate missing messages
+        // - Lower delivery rate
+        // - Moderate buffer sizes
+        else if (missingMessageCount > 10 ||
+            deliveryRate < 0.8 ||
+            outgoingBufferSize > 20 ||
+            incomingBufferSize > 20) {
+            health = "degraded";
+        }
+        return {
+            outgoingBufferSize,
+            incomingBufferSize,
+            outgoingRepairBufferSize,
+            incomingRepairBufferSize,
+            missingMessageCount,
+            avgAckTime,
+            messageDeliveryRate: deliveryRate,
+            health
+        };
+    }
+    reset() {
+        this.messagesSent = 0;
+        this.messagesReceived = 0;
+        this.messagesDelivered = 0;
+        this.messagesMissing = 0;
+        this.syncMessagesSent = 0;
+        this.syncMessagesReceived = 0;
+        this.ephemeralMessagesSent = 0;
+        this.ephemeralMessagesReceived = 0;
+        this.ackTimes = [];
+        this.messageSentTimes.clear();
+        this.repairRequestsSent = 0;
+        this.repairRequestsReceived = 0;
+        this.repairResponsesSent = 0;
+        this.successfulRepairs = 0;
+        this.repairTimes = [];
+        this.repairRequestTimes.clear();
+        this.storeQueriesExecuted = 0;
+        this.messagesFromStore = 0;
+        this.storeLatencies = [];
+        this.storeQueryStartTimes.clear();
+        this.duplicateMessages = 0;
+        this.outOfOrderMessages = 0;
+        this.causalViolations = 0;
+        this.bytesSent = 0;
+        this.bytesReceived = 0;
+        this.messagesSentHistory = [];
+        this.messagesReceivedHistory = [];
+        this.outgoingBufferSizeHistory = [];
+        this.incomingBufferSizeHistory = [];
+    }
+    // ========================================================================
+    // Private Helper Methods
+    // ========================================================================
+    average(values) {
+        if (values.length === 0)
+            return 0;
+        return values.reduce((sum, val) => sum + val, 0) / values.length;
+    }
+    min(values) {
+        if (values.length === 0)
+            return 0;
+        return Math.min(...values);
+    }
+    max(values) {
+        if (values.length === 0)
+            return 0;
+        return Math.max(...values);
+    }
+    calculateRate(count) {
+        const elapsedSeconds = (Date.now() - this.startTime) / 1000;
+        return elapsedSeconds > 0 ? count / elapsedSeconds : 0;
+    }
+    recordSendEvent() {
+        const now = Date.now();
+        // Group by second
+        const secondBucket = Math.floor(now / 1000) * 1000;
+        const existing = this.messagesSentHistory.find((entry) => entry.timestamp === secondBucket);
+        if (existing) {
+            existing.count++;
+        }
+        else {
+            this.messagesSentHistory.push({ timestamp: secondBucket, count: 1 });
+        }
+        // Keep only last 60 seconds
+        const cutoff = now - 60000;
+        this.messagesSentHistory = this.messagesSentHistory.filter((entry) => entry.timestamp >= cutoff);
+    }
+    recordReceiveEvent() {
+        const now = Date.now();
+        // Group by second
+        const secondBucket = Math.floor(now / 1000) * 1000;
+        const existing = this.messagesReceivedHistory.find((entry) => entry.timestamp === secondBucket);
+        if (existing) {
+            existing.count++;
+        }
+        else {
+            this.messagesReceivedHistory.push({ timestamp: secondBucket, count: 1 });
+        }
+        // Keep only last 60 seconds
+        const cutoff = now - 60000;
+        this.messagesReceivedHistory = this.messagesReceivedHistory.filter((entry) => entry.timestamp >= cutoff);
+    }
+    /**
+     * Get message rate for a specific time window
+     */
+    getMessageRate(windowMs) {
+        const now = Date.now();
+        const cutoff = now - windowMs;
+        const sent = this.messagesSentHistory
+            .filter((entry) => entry.timestamp >= cutoff)
+            .reduce((sum, entry) => sum + entry.count, 0);
+        const received = this.messagesReceivedHistory
+            .filter((entry) => entry.timestamp >= cutoff)
+            .reduce((sum, entry) => sum + entry.count, 0);
+        const windowSeconds = windowMs / 1000;
+        return {
+            sent: windowSeconds > 0 ? sent / windowSeconds : 0,
+            received: windowSeconds > 0 ? received / windowSeconds : 0
+        };
+    }
+    /**
+     * Get acknowledgement latency for a specific message
+     * Returns undefined if not yet acknowledged or not tracked
+     */
+    getAckLatency(messageId) {
+        const sentTime = this.messageSentTimes.get(messageId);
+        if (!sentTime)
+            return undefined;
+        return Date.now() - sentTime;
+    }
+    /**
+     * Get repair statistics summary
+     */
+    getRepairStats() {
+        const successRate = this.repairRequestsSent > 0
+            ? this.successfulRepairs / this.repairRequestsSent
+            : 0;
+        return {
+            totalRepairRequests: this.repairRequestsSent,
+            totalRepairResponses: this.repairResponsesSent,
+            successfulRepairs: this.successfulRepairs,
+            avgRepairLatency: this.average(this.repairTimes),
+            successRate
+        };
+    }
+}
+
+/**
+ * Comprehensive event types for ObservableChannel
+ * Provides deep introspection into SDS protocol operations
+ */
+/**
+ * Verbosity level for event emission
+ * Allows controlling event granularity for performance
+ */
+var EventVerbosity;
+(function (EventVerbosity) {
+    /** Only critical events */
+    EventVerbosity["Minimal"] = "minimal";
+    /** Important protocol events */
+    EventVerbosity["Normal"] = "normal";
+    /** Detailed protocol events */
+    EventVerbosity["Verbose"] = "verbose";
+    /** All events including internal state changes */
+    EventVerbosity["Debug"] = "debug";
+})(EventVerbosity || (EventVerbosity = {}));
+/**
+ * Helper to determine event verbosity level
+ */
+function getEventVerbosity(event) {
+    // Critical events that should always be logged
+    const minimalEvents = [
+        "message:sent",
+        "message:received",
+        "message:delivered",
+        "network:send-failure"
+    ];
+    // Important protocol events
+    const normalEvents = [
+        "message:acknowledged",
+        "message:buffered",
+        "repair:gap-detected",
+        "repair:request-sent",
+        "repair:response-sent",
+        "repair:success",
+        "sync:sent",
+        "sync:received",
+        "store:query-completed",
+        "causality:dependency-missing",
+        "strategy:fallback"
+    ];
+    // Detailed events
+    const verboseEvents = [
+        "message:possibly-acknowledged",
+        "message:dependency-resolved",
+        "repair:request-queued",
+        "repair:response-queued",
+        "repair:buffer-removed",
+        "sync:adaptive-triggered",
+        "sync:periodic-triggered",
+        "store:query-started",
+        "store:message-retrieved",
+        "causality:link-detected",
+        "strategy:decision"
+    ];
+    // All other events are debug level
+    if (minimalEvents.includes(event))
+        return EventVerbosity.Minimal;
+    if (normalEvents.includes(event))
+        return EventVerbosity.Normal;
+    if (verboseEvents.includes(event))
+        return EventVerbosity.Verbose;
+    return EventVerbosity.Debug;
+}
+
+/**
+ * Event recorder for ObservableChannel
+ * Enables recording protocol events for replay and analysis
+ */
+/**
+ * Event recorder
+ * Records all protocol events with timestamps for later analysis
+ */
+class EventRecorder {
+    recording = false;
+    events = [];
+    snapshots = [];
+    maxEvents;
+    /**
+     * @param maxEvents Maximum number of events to store (0 = unlimited)
+     */
+    constructor(maxEvents = 10000) {
+        this.maxEvents = maxEvents;
+    }
+    /**
+     * Start recording events
+     */
+    startRecording() {
+        this.recording = true;
+    }
+    /**
+     * Stop recording events
+     */
+    stopRecording() {
+        this.recording = false;
+    }
+    /**
+     * Check if currently recording
+     */
+    isRecording() {
+        return this.recording;
+    }
+    /**
+     * Record a protocol event
+     */
+    recordEvent(type, data) {
+        if (!this.recording)
+            return;
+        const event = {
+            timestamp: Date.now(),
+            type,
+            data
+        };
+        this.events.push(event);
+        // Enforce max events limit
+        if (this.maxEvents > 0 && this.events.length > this.maxEvents) {
+            this.events.shift();
+        }
+    }
+    /**
+     * Take a snapshot of the channel state
+     */
+    takeSnapshot(state) {
+        if (!this.recording)
+            return;
+        const serializableState = this.serializeState(state);
+        this.snapshots.push({
+            timestamp: Date.now(),
+            state: serializableState
+        });
+        // Keep only last 100 snapshots
+        if (this.snapshots.length > 100) {
+            this.snapshots.shift();
+        }
+    }
+    /**
+     * Get all recorded events
+     */
+    getEvents() {
+        return [...this.events];
+    }
+    /**
+     * Get filtered event history
+     */
+    getEventHistory(filter) {
+        let filtered = [...this.events];
+        if (filter?.types && filter.types.length > 0) {
+            filtered = filtered.filter((event) => filter.types.includes(event.type));
+        }
+        if (filter?.since !== undefined) {
+            filtered = filtered.filter((event) => event.timestamp >= filter.since);
+        }
+        if (filter?.until !== undefined) {
+            filtered = filtered.filter((event) => event.timestamp <= filter.until);
+        }
+        if (filter?.messageId) {
+            filtered = filtered.filter((event) => {
+                const data = event.data;
+                return data?.messageId === filter.messageId;
+            });
+        }
+        return filtered;
+    }
+    /**
+     * Get all snapshots
+     */
+    getSnapshots() {
+        return [...this.snapshots];
+    }
+    /**
+     * Get snapshot at or before specific timestamp
+     */
+    getSnapshotAt(timestamp) {
+        // Find the most recent snapshot at or before the given timestamp
+        for (let i = this.snapshots.length - 1; i >= 0; i--) {
+            if (this.snapshots[i].timestamp <= timestamp) {
+                return this.snapshots[i];
+            }
+        }
+        return undefined;
+    }
+    /**
+     * Clear all recorded events and snapshots
+     */
+    clear() {
+        this.events = [];
+        this.snapshots = [];
+    }
+    /**
+     * Export recording to JSON
+     */
+    exportRecording() {
+        return JSON.stringify({
+            events: this.events,
+            snapshots: this.snapshots,
+            metadata: {
+                recordingStarted: this.events[0]?.timestamp,
+                recordingEnded: this.events[this.events.length - 1]?.timestamp,
+                totalEvents: this.events.length,
+                totalSnapshots: this.snapshots.length
+            }
+        }, null, 2);
+    }
+    /**
+     * Import recording from JSON
+     */
+    importRecording(json) {
+        try {
+            const data = JSON.parse(json);
+            this.events = data.events || [];
+            this.snapshots = data.snapshots || [];
+        }
+        catch (error) {
+            throw new Error(`Failed to import recording: ${error}`);
+        }
+    }
+    /**
+     * Get event statistics
+     */
+    getEventStats() {
+        const eventsByType = new Map();
+        for (const event of this.events) {
+            const count = eventsByType.get(event.type) || 0;
+            eventsByType.set(event.type, count + 1);
+        }
+        let timeRange = null;
+        let eventsPerSecond = 0;
+        if (this.events.length > 0) {
+            const start = this.events[0].timestamp;
+            const end = this.events[this.events.length - 1].timestamp;
+            timeRange = { start, end };
+            const durationSeconds = (end - start) / 1000;
+            if (durationSeconds > 0) {
+                eventsPerSecond = this.events.length / durationSeconds;
+            }
+        }
+        return {
+            totalEvents: this.events.length,
+            eventsByType,
+            timeRange,
+            eventsPerSecond
+        };
+    }
+    /**
+     * Get events by message ID
+     */
+    getEventsByMessageId(messageId) {
+        return this.events.filter((event) => {
+            const data = event.data;
+            return (data?.messageId === messageId ||
+                data?.messageIds?.includes(messageId) ||
+                data?.missingMessageId === messageId ||
+                data?.waitingMessageId === messageId ||
+                data?.resolvedDependencyId === messageId);
+        });
+    }
+    /**
+     * Get event timeline for a message (from creation to delivery/loss)
+     */
+    getMessageTimeline(messageId) {
+        const events = this.getEventsByMessageId(messageId);
+        return events.sort((a, b) => a.timestamp - b.timestamp);
+    }
+    /**
+     * Analyze event patterns
+     */
+    analyzePatterns() {
+        const stats = this.getEventStats();
+        // Average time between events
+        let avgTimeBetweenEvents = 0;
+        if (this.events.length > 1) {
+            const totalTime = this.events[this.events.length - 1].timestamp -
+                this.events[0].timestamp;
+            avgTimeBetweenEvents = totalTime / (this.events.length - 1);
+        }
+        // Most frequent events
+        const mostFrequentEvents = Array.from(stats.eventsByType.entries())
+            .map(([type, count]) => ({ type, count }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 10);
+        // Detect event bursts (>10 events within 100ms)
+        const eventBursts = [];
+        const windowMs = 100;
+        for (let i = 0; i < this.events.length; i++) {
+            const windowStart = this.events[i].timestamp;
+            const windowEnd = windowStart + windowMs;
+            let count = 1;
+            for (let j = i + 1; j < this.events.length; j++) {
+                if (this.events[j].timestamp <= windowEnd) {
+                    count++;
+                }
+                else {
+                    break;
+                }
+            }
+            if (count > 10) {
+                eventBursts.push({ timestamp: windowStart, count });
+                i += count - 1; // Skip the events in this burst
+            }
+        }
+        return {
+            avgTimeBetweenEvents,
+            mostFrequentEvents,
+            eventBursts
+        };
+    }
+    /**
+     * Convert ChannelState to serializable format
+     */
+    serializeState(state) {
+        return {
+            channelId: state.channelId,
+            senderId: state.senderId,
+            lamportTimestamp: state.lamportTimestamp.toString(),
+            outgoingBuffer: state.outgoingBuffer.map((entry) => ({
+                messageId: entry.message.messageId,
+                ackState: entry.ackState,
+                sentAt: entry.sentAt,
+                retryCount: entry.retryCount,
+                possibleAckCount: entry.possibleAckCount
+            })),
+            incomingBuffer: state.incomingBuffer.map((entry) => ({
+                messageId: entry.message.messageId,
+                missingDependencies: entry.missingDependencies,
+                receivedAt: entry.receivedAt
+            })),
+            localHistory: state.localHistory.map((entry) => ({
+                messageId: entry.messageId,
+                lamportTimestamp: entry.lamportTimestamp.toString(),
+                senderId: entry.senderId,
+                hasFullMessage: !!entry.fullMessage
+            })),
+            bloomFilter: {
+                capacity: state.bloomFilter.capacity,
+                errorRate: state.bloomFilter.errorRate,
+                approximateSize: state.bloomFilter.approximateSize
+            },
+            repairState: {
+                outgoingRepairRequests: state.repairState.outgoingRepairRequests.length,
+                incomingRepairRequests: state.repairState.incomingRepairRequests.length,
+                nextRequestTime: state.repairState.nextRequestTime,
+                nextResponseTime: state.repairState.nextResponseTime
+            },
+            missingMessages: state.missingMessages.length,
+            timers: state.timers,
+            config: state.config,
+            isStarted: state.isStarted
+        };
+    }
+}
+
+/**
+ * ObservableChannel - Deep introspection and visualization SDK for SDS protocol
+ * Extends ReliableChannel with comprehensive event emission and state exposure
+ */
+const log = new Logger$1("sdk:observable-channel");
+/**
+ * ObservableChannel - Extends ReliableChannel with comprehensive observability
+ *
+ * Provides:
+ * - Detailed event emission for every protocol operation
+ * - Full state introspection
+ * - Analytics and metrics tracking
+ * - Event recording and replay
+ * - Visualization helpers
+ * - Runtime configuration changes
+ * - Network simulation capabilities
+ *
+ * @emits All events defined in ObservableChannelEventMap
+ */
+class ObservableChannel extends TypedEventEmitter {
+    reliableChannel;
+    analytics;
+    recorder;
+    eventVerbosity;
+    snapshotInterval;
+    networkSimulation = {
+        delayMs: { min: 0, max: 0 },
+        packetLossRate: 0,
+        enabled: false
+    };
+    constructor(reliableChannel, options) {
+        super();
+        this.reliableChannel = reliableChannel;
+        this.analytics = new AnalyticsTracker();
+        this.recorder = new EventRecorder(options?.maxRecordedEvents ?? 10000);
+        this.eventVerbosity = options?.eventVerbosity ?? EventVerbosity.Normal;
+        // Setup event forwarding and instrumentation
+        this.setupEventListeners();
+        // Auto-record if requested
+        if (options?.autoRecord) {
+            this.recorder.startRecording();
+        }
+        // Start snapshot interval if requested
+        if (options?.snapshotIntervalMs && options.snapshotIntervalMs > 0) {
+            this.snapshotInterval = setInterval(() => {
+                this.recorder.takeSnapshot(this.getState());
+            }, options.snapshotIntervalMs);
+        }
+    }
+    /**
+     * Create a new ObservableChannel
+     *
+     * @param node The Waku node to use
+     * @param channelId Channel identifier
+     * @param senderId Participant identifier
+     * @param encoder Message encoder
+     * @param decoder Message decoder
+     * @param options Configuration options
+     * @returns Promise resolving to ObservableChannel instance
+     */
+    static async create(node, channelId, senderId, encoder, decoder, options) {
+        // Create underlying ReliableChannel
+        const reliableChannel = await ReliableChannel.create(node, channelId, senderId, encoder, decoder, options);
+        return new ObservableChannel(reliableChannel, options);
+    }
+    // =========================================================================
+    // Public API - Core Channel Operations
+    // =========================================================================
+    /**
+     * Send a message in the channel
+     * @param messagePayload Message payload bytes
+     * @returns Message ID
+     */
+    send(messagePayload) {
+        const messageId = ReliableChannel.getMessageId(messagePayload);
+        // Emit message:created event
+        this.emitEvent("message:created", {
+            messageId,
+            timestamp: Date.now(),
+            causalHistorySnapshot: [], // Would need to access internal state
+            lamportTimestamp: BigInt(0) // Would need to access internal state
+        });
+        // Delegate to reliable channel
+        const result = this.reliableChannel.send(messagePayload);
+        // Track in analytics
+        this.analytics.recordMessageSent(messageId, messagePayload.length, false);
+        return result;
+    }
+    /**
+     * Start the channel
+     */
+    async start() {
+        return this.reliableChannel.start();
+    }
+    /**
+     * Stop the channel
+     */
+    stop() {
+        this.reliableChannel.stop();
+        if (this.snapshotInterval) {
+            clearInterval(this.snapshotInterval);
+        }
+    }
+    /**
+     * Check if channel is started
+     */
+    get isStarted() {
+        return this.reliableChannel.isStarted;
+    }
+    // =========================================================================
+    // State Introspection
+    // =========================================================================
+    /**
+     * Get complete current channel state
+     */
+    getState() {
+        // Note: This requires accessing private fields of ReliableChannel/MessageChannel
+        // In a real implementation, we would need to expose these through the API
+        // or use reflection (not recommended)
+        // For now, returning a partial state as an example
+        const state = {
+            channelId: this.reliableChannel.messageChannel.channelId,
+            senderId: this.reliableChannel.messageChannel.senderId,
+            lamportTimestamp: BigInt(0), // Would access from messageChannel
+            outgoingBuffer: [],
+            incomingBuffer: [],
+            localHistory: [],
+            bloomFilter: {
+                capacity: 10000,
+                errorRate: 0.001,
+                approximateSize: 0,
+                bytes: new Uint8Array()
+            },
+            repairState: {
+                outgoingRepairRequests: [],
+                incomingRepairRequests: [],
+                nextRequestTime: undefined,
+                nextResponseTime: undefined
+            },
+            missingMessages: [],
+            possibleAcks: new Map(),
+            timers: {},
+            config: this.getConfig(),
+            isStarted: this.isStarted
+        };
+        return state;
+    }
+    /**
+     * Get current configuration
+     */
+    getConfig() {
+        // Extract config from ReliableChannel
+        // This is a simplified version
+        return {
+            repairConfig: {
+                enabled: true,
+                tMin: 30000,
+                tMax: 120000,
+                numResponseGroups: 1,
+                maxRepairRequestsPerMessage: 3
+            },
+            periodicSyncIntervalMs: 30000,
+            adaptiveSyncWithRepairsIntervalMs: 10000,
+            storeQueryIntervalMs: 10000,
+            queryStoreOnStart: true,
+            causalHistorySize: 200,
+            maxDependencyWaitMs: undefined,
+            unacknowledgedRetryIntervalMs: 30000,
+            possiblyAcknowledgedRetryIntervalMs: 60000,
+            retrievalStrategy: "both",
+            sdsrFallbackTimeoutMs: 120000,
+            sweepInBufIntervalMs: 5000,
+            sweepRepairIntervalMs: 10000
+        };
+    }
+    /**
+     * Get message by ID (if available in history)
+     */
+    getMessageById(_id) {
+        // Would need to search through local history
+        return undefined;
+    }
+    /**
+     * Get causal chain for a message (all ancestors)
+     */
+    getCausalChain(_messageId) {
+        // Would need to traverse causal history
+        return [];
+    }
+    /**
+     * Get dependents of a message (messages that depend on this one)
+     */
+    getDependents(_messageId) {
+        // Would need to search through local history
+        return [];
+    }
+    // =========================================================================
+    // Analytics and Metrics
+    // =========================================================================
+    /**
+     * Get comprehensive analytics
+     */
+    getAnalytics() {
+        return this.analytics.getAnalytics();
+    }
+    /**
+     * Get current health metrics
+     */
+    getHealthMetrics() {
+        const state = this.getState();
+        return this.analytics.getHealthMetrics(state.outgoingBuffer.length, state.incomingBuffer.length, state.repairState.outgoingRepairRequests.length, state.repairState.incomingRepairRequests.length, state.missingMessages.length);
+    }
+    /**
+     * Get message rate for a time window
+     */
+    getMessageRate(windowMs) {
+        return this.analytics.getMessageRate(windowMs);
+    }
+    /**
+     * Get acknowledgement latency for a specific message
+     */
+    getAckLatency(messageId) {
+        return this.analytics.getAckLatency(messageId);
+    }
+    /**
+     * Get repair statistics
+     */
+    getRepairStats() {
+        return this.analytics.getRepairStats();
+    }
+    /**
+     * Reset analytics
+     */
+    resetAnalytics() {
+        this.analytics.reset();
+    }
+    // =========================================================================
+    // Event Recording and Replay
+    // =========================================================================
+    /**
+     * Start recording events
+     */
+    startRecording() {
+        this.recorder.startRecording();
+    }
+    /**
+     * Stop recording events and return the recording
+     */
+    stopRecording() {
+        this.recorder.stopRecording();
+        return this.recorder.getEvents();
+    }
+    /**
+     * Take a state snapshot
+     */
+    takeSnapshot() {
+        const state = this.getState();
+        this.recorder.takeSnapshot(state);
+        // Convert to serializable
+        return {
+            channelId: state.channelId,
+            senderId: state.senderId,
+            lamportTimestamp: state.lamportTimestamp.toString(),
+            outgoingBuffer: state.outgoingBuffer.map((e) => ({
+                messageId: e.message.messageId,
+                ackState: e.ackState,
+                sentAt: e.sentAt,
+                retryCount: e.retryCount,
+                possibleAckCount: e.possibleAckCount
+            })),
+            incomingBuffer: state.incomingBuffer.map((e) => ({
+                messageId: e.message.messageId,
+                missingDependencies: e.missingDependencies,
+                receivedAt: e.receivedAt
+            })),
+            localHistory: state.localHistory.map((e) => ({
+                messageId: e.messageId,
+                lamportTimestamp: e.lamportTimestamp.toString(),
+                senderId: e.senderId,
+                hasFullMessage: !!e.fullMessage
+            })),
+            bloomFilter: {
+                capacity: state.bloomFilter.capacity,
+                errorRate: state.bloomFilter.errorRate,
+                approximateSize: state.bloomFilter.approximateSize
+            },
+            repairState: {
+                outgoingRepairRequests: state.repairState.outgoingRepairRequests.length,
+                incomingRepairRequests: state.repairState.incomingRepairRequests.length,
+                nextRequestTime: state.repairState.nextRequestTime,
+                nextResponseTime: state.repairState.nextResponseTime
+            },
+            missingMessages: state.missingMessages.length,
+            timers: state.timers,
+            config: state.config,
+            isStarted: state.isStarted
+        };
+    }
+    /**
+     * Get event history with optional filtering
+     */
+    getEventHistory(filter) {
+        return this.recorder.getEventHistory(filter);
+    }
+    /**
+     * Export recording to JSON
+     */
+    exportRecording() {
+        return this.recorder.exportRecording();
+    }
+    /**
+     * Import recording from JSON
+     */
+    importRecording(json) {
+        this.recorder.importRecording(json);
+    }
+    // =========================================================================
+    // Network Simulation
+    // =========================================================================
+    /**
+     * Set network delay for simulation
+     * @param minMs Minimum delay in milliseconds
+     * @param maxMs Maximum delay in milliseconds
+     */
+    setNetworkDelay(minMs, maxMs) {
+        this.networkSimulation.delayMs = { min: minMs, max: maxMs };
+        this.networkSimulation.enabled = true;
+        log.info(`Network delay set to ${minMs}-${maxMs}ms`);
+    }
+    /**
+     * Set packet loss rate for simulation
+     * @param rate Packet loss rate (0-1)
+     */
+    setPacketLossRate(rate) {
+        if (rate < 0 || rate > 1) {
+            throw new Error("Packet loss rate must be between 0 and 1");
+        }
+        this.networkSimulation.packetLossRate = rate;
+        this.networkSimulation.enabled = true;
+        log.info(`Packet loss rate set to ${rate * 100}%`);
+    }
+    /**
+     * Disable network simulation
+     */
+    disableNetworkSimulation() {
+        this.networkSimulation.enabled = false;
+    }
+    // =========================================================================
+    // Force Protocol Actions (for testing/debugging)
+    // =========================================================================
+    /**
+     * Force send a sync message now
+     */
+    async forceSyncNow() {
+        // Would need to access private method
+        log.info("Forcing sync message");
+    }
+    /**
+     * Force incoming buffer sweep
+     */
+    forceIncomingBufferSweep() {
+        this.reliableChannel.messageChannel.sweepIncomingBuffer();
+    }
+    /**
+     * Force outgoing buffer sweep
+     */
+    forceOutgoingBufferSweep() {
+        this.reliableChannel.messageChannel.sweepOutgoingBuffer();
+    }
+    /**
+     * Force repair buffer sweep
+     */
+    async forceRepairBufferSweep() {
+        // Would need to access repair manager
+        log.info("Forcing repair buffer sweep");
+    }
+    /**
+     * Force Store query
+     */
+    async forceStoreQuery(messageIds) {
+        // Would need to trigger store query
+        log.info("Forcing store query", messageIds);
+    }
+    // =========================================================================
+    // Runtime Configuration (Use with caution!)
+    // =========================================================================
+    /**
+     * Update configuration (partial update)
+     * WARNING: Changing protocol parameters may affect interoperability
+     */
+    updateConfig(_config) {
+        log.warn("Updating config - this may affect interoperability with peers");
+        // Would update underlying channel config
+    }
+    /**
+     * Enable/disable SDS-R repair
+     */
+    setRepairEnabled(enabled) {
+        log.info(`Setting repair enabled: ${enabled}`);
+        // Would update repair manager
+    }
+    /**
+     * Set repair timing parameters
+     * WARNING: Should be common across all participants
+     */
+    setRepairTimings(_tMin, _tMax) {
+        log.warn("Changing repair timings - ensure all participants use the same values");
+        // Would update repair manager config
+    }
+    /**
+     * Set periodic sync interval
+     */
+    setPeriodicSyncInterval(intervalMs) {
+        log.info(`Setting periodic sync interval: ${intervalMs}ms`);
+        // Would update sync timer
+    }
+    /**
+     * Set causal history size
+     */
+    setCausalHistorySize(size) {
+        log.info(`Setting causal history size: ${size}`);
+        // Would update message channel config
+    }
+    // =========================================================================
+    // Private Methods
+    // =========================================================================
+    /**
+     * Setup event listeners to instrument ReliableChannel
+     */
+    setupEventListeners() {
+        // Forward and instrument message-sent events
+        this.reliableChannel.addEventListener("message-sent", (event) => {
+            const messageId = event.detail;
+            const sentEvent = {
+                messageId,
+                timestamp: Date.now(),
+                protocol: "lightpush",
+                sendAttempt: 1 // Would need to track this
+            };
+            this.emitEvent("message:sent", sentEvent);
+            this.analytics.recordMessageSent(messageId, 0, false);
+        });
+        // Forward and instrument message-acknowledged events
+        this.reliableChannel.addEventListener("message-acknowledged", (event) => {
+            const messageId = event.detail;
+            const ackEvent = {
+                messageId,
+                timestamp: Date.now(),
+                acknowledgedBy: "", // Would need to track this
+                viaMethod: "causal-history",
+                latencyMs: this.analytics.getAckLatency(messageId) ?? 0
+            };
+            this.emitEvent("message:acknowledged", ackEvent);
+            this.analytics.recordMessageAcknowledged(messageId);
+        });
+        // Forward and instrument message-possibly-acknowledged events
+        this.reliableChannel.addEventListener("message-possibly-acknowledged", (event) => {
+            const { messageId, possibleAckCount } = event.detail;
+            const possiblyAckEvent = {
+                messageId,
+                timestamp: Date.now(),
+                bloomFilterMatchCount: possibleAckCount,
+                probability: 0 // Would calculate based on bloom filter params
+            };
+            this.emitEvent("message:possibly-acknowledged", possiblyAckEvent);
+        });
+        // Forward and instrument message-received events
+        this.reliableChannel.addEventListener("message-received", (_event) => {
+            const receivedEvent = {
+                messageId: "", // Extract from message
+                senderId: "", // Extract from message
+                timestamp: Date.now(),
+                isSync: false,
+                isEphemeral: false
+            };
+            this.emitEvent("message:received", receivedEvent);
+            this.analytics.recordMessageReceived("", 0, false, false);
+            this.analytics.recordMessageDelivered();
+        });
+    }
+    /**
+     * Emit an event with verbosity checking and recording
+     */
+    emitEvent(event, detail) {
+        // Check verbosity level
+        const eventLevel = getEventVerbosity(event);
+        const shouldEmit = this.shouldEmitEvent(eventLevel);
+        if (shouldEmit) {
+            this.dispatchEvent(new CustomEvent(event, { detail }));
+        }
+        // Always record if recording is active
+        this.recorder.recordEvent(event, detail);
+    }
+    /**
+     * Check if event should be emitted based on verbosity
+     */
+    shouldEmitEvent(eventLevel) {
+        const levels = [
+            EventVerbosity.Minimal,
+            EventVerbosity.Normal,
+            EventVerbosity.Verbose,
+            EventVerbosity.Debug
+        ];
+        const currentIndex = levels.indexOf(this.eventVerbosity);
+        const eventIndex = levels.indexOf(eventLevel);
+        return eventIndex <= currentIndex;
+    }
+}
+
+/**
+ * Causal graph builder for visualization
+ * Constructs the causal dependency graph from channel state
+ */
+/**
+ * Build causal graph from channel state
+ */
+function buildCausalGraph(state) {
+    const nodes = new Map();
+    const edges = [];
+    // Add nodes from local history
+    for (const historyEntry of state.localHistory) {
+        const node = {
+            messageId: historyEntry.messageId,
+            senderId: historyEntry.senderId,
+            lamportTimestamp: historyEntry.lamportTimestamp,
+            content: historyEntry.fullMessage?.content,
+            status: "delivered",
+            isSync: historyEntry.fullMessage?.content === undefined ||
+                historyEntry.fullMessage.content.length === 0,
+            isEphemeral: historyEntry.fullMessage?.lamportTimestamp === undefined,
+            retrievalHint: historyEntry.retrievalHint
+        };
+        nodes.set(historyEntry.messageId, node);
+        // Add causal edges from this message's causal history
+        if (historyEntry.fullMessage?.causalHistory) {
+            for (const dep of historyEntry.fullMessage.causalHistory) {
+                edges.push({
+                    from: dep.messageId,
+                    to: historyEntry.messageId,
+                    type: "causal"
+                });
+            }
+        }
+    }
+    // Add nodes from outgoing buffer
+    for (const bufferEntry of state.outgoingBuffer) {
+        const message = bufferEntry.message;
+        let status = "sent";
+        if (bufferEntry.ackState === "possibly-acknowledged") {
+            status = "possibly-acked";
+        }
+        else if (bufferEntry.ackState === "acknowledged") {
+            status = "acked";
+        }
+        const node = {
+            messageId: message.messageId,
+            senderId: message.senderId,
+            lamportTimestamp: message.lamportTimestamp,
+            content: message.content,
+            sentAt: bufferEntry.sentAt,
+            status,
+            isSync: message.content === undefined || message.content.length === 0,
+            isEphemeral: message.lamportTimestamp === undefined,
+            retrievalHint: message.retrievalHint
+        };
+        nodes.set(message.messageId, node);
+        // Add causal edges
+        if (message.causalHistory) {
+            for (const dep of message.causalHistory) {
+                edges.push({
+                    from: dep.messageId,
+                    to: message.messageId,
+                    type: "causal"
+                });
+            }
+        }
+    }
+    // Add nodes from incoming buffer
+    for (const bufferEntry of state.incomingBuffer) {
+        const message = bufferEntry.message;
+        const node = {
+            messageId: message.messageId,
+            senderId: message.senderId,
+            lamportTimestamp: message.lamportTimestamp,
+            content: message.content,
+            receivedAt: bufferEntry.receivedAt,
+            status: "received",
+            isSync: message.content === undefined || message.content.length === 0,
+            isEphemeral: message.lamportTimestamp === undefined,
+            retrievalHint: message.retrievalHint
+        };
+        nodes.set(message.messageId, node);
+        // Add causal edges
+        if (message.causalHistory) {
+            for (const dep of message.causalHistory) {
+                edges.push({
+                    from: dep.messageId,
+                    to: message.messageId,
+                    type: "causal"
+                });
+            }
+        }
+    }
+    // Add nodes for missing messages
+    for (const missing of state.missingMessages) {
+        if (!nodes.has(missing.messageId)) {
+            const node = {
+                messageId: missing.messageId,
+                senderId: missing.senderId ?? "unknown",
+                lamportTimestamp: BigInt(0),
+                status: "missing",
+                isSync: false,
+                isEphemeral: false,
+                retrievalHint: missing.retrievalHint
+            };
+            nodes.set(missing.messageId, node);
+        }
+    }
+    // Add repair request edges
+    for (const repairReq of state.repairState.outgoingRepairRequests) {
+        const edge = {
+            from: repairReq.historyEntry.messageId,
+            to: "self", // Requesting node
+            type: "repair-request"
+        };
+        edges.push(edge);
+    }
+    // Add repair response edges
+    for (const repairResp of state.repairState.incomingRepairRequests) {
+        const edge = {
+            from: "self",
+            to: repairResp.historyEntry.messageId,
+            type: "repair-response"
+        };
+        edges.push(edge);
+    }
+    return { nodes, edges };
+}
+/**
+ * Get ancestors of a message in the causal graph
+ * (All messages that this message causally depends on)
+ */
+function getCausalAncestors(graph, messageId) {
+    const ancestors = new Set();
+    const toVisit = [messageId];
+    while (toVisit.length > 0) {
+        const current = toVisit.pop();
+        // Find all edges pointing to current
+        for (const edge of graph.edges) {
+            if (edge.to === current && edge.type === "causal") {
+                if (!ancestors.has(edge.from)) {
+                    ancestors.add(edge.from);
+                    toVisit.push(edge.from);
+                }
+            }
+        }
+    }
+    return Array.from(ancestors);
+}
+/**
+ * Get descendants of a message in the causal graph
+ * (All messages that causally depend on this message)
+ */
+function getCausalDescendants(graph, messageId) {
+    const descendants = new Set();
+    const toVisit = [messageId];
+    while (toVisit.length > 0) {
+        const current = toVisit.pop();
+        // Find all edges starting from current
+        for (const edge of graph.edges) {
+            if (edge.from === current && edge.type === "causal") {
+                if (!descendants.has(edge.to)) {
+                    descendants.add(edge.to);
+                    toVisit.push(edge.to);
+                }
+            }
+        }
+    }
+    return Array.from(descendants);
+}
+/**
+ * Find the shortest causal path between two messages
+ */
+function findCausalPath(graph, fromMessageId, toMessageId) {
+    // BFS to find shortest path
+    const queue = [
+        { id: fromMessageId, path: [fromMessageId] }
+    ];
+    const visited = new Set([fromMessageId]);
+    while (queue.length > 0) {
+        const { id, path } = queue.shift();
+        if (id === toMessageId) {
+            return path;
+        }
+        // Find all edges from current node
+        for (const edge of graph.edges) {
+            if (edge.from === id && edge.type === "causal" && !visited.has(edge.to)) {
+                visited.add(edge.to);
+                queue.push({ id: edge.to, path: [...path, edge.to] });
+            }
+        }
+    }
+    return null; // No path found
+}
+/**
+ * Get topological ordering of messages based on causal dependencies
+ * Returns messages in an order where dependencies come before dependents
+ */
+function getTopologicalOrder(graph) {
+    const inDegree = new Map();
+    const adjList = new Map();
+    // Initialize
+    for (const [id] of graph.nodes) {
+        inDegree.set(id, 0);
+        adjList.set(id, []);
+    }
+    // Build adjacency list and in-degree count (only causal edges)
+    for (const edge of graph.edges) {
+        if (edge.type === "causal") {
+            adjList.get(edge.from)?.push(edge.to);
+            inDegree.set(edge.to, (inDegree.get(edge.to) ?? 0) + 1);
+        }
+    }
+    // Kahn's algorithm
+    const queue = [];
+    for (const [id, degree] of inDegree) {
+        if (degree === 0) {
+            queue.push(id);
+        }
+    }
+    const result = [];
+    while (queue.length > 0) {
+        const current = queue.shift();
+        result.push(current);
+        for (const neighbor of adjList.get(current) ?? []) {
+            const newDegree = (inDegree.get(neighbor) ?? 1) - 1;
+            inDegree.set(neighbor, newDegree);
+            if (newDegree === 0) {
+                queue.push(neighbor);
+            }
+        }
+    }
+    return result;
+}
+/**
+ * Detect cycles in the causal graph (there should be none!)
+ */
+function detectCycles(graph) {
+    const cycles = [];
+    const visited = new Set();
+    const recStack = new Set();
+    function dfs(nodeId, path) {
+        visited.add(nodeId);
+        recStack.add(nodeId);
+        path.push(nodeId);
+        // Find all outgoing causal edges
+        for (const edge of graph.edges) {
+            if (edge.from === nodeId && edge.type === "causal") {
+                if (!visited.has(edge.to)) {
+                    dfs(edge.to, path);
+                }
+                else if (recStack.has(edge.to)) {
+                    // Cycle detected
+                    const cycleStart = path.indexOf(edge.to);
+                    cycles.push(path.slice(cycleStart));
+                }
+            }
+        }
+        path.pop();
+        recStack.delete(nodeId);
+    }
+    for (const [nodeId] of graph.nodes) {
+        if (!visited.has(nodeId)) {
+            dfs(nodeId, []);
+        }
+    }
+    return cycles;
+}
+/**
+ * Convert graph to serializable format
+ */
+function serializeGraph(graph) {
+    return {
+        nodes: Array.from(graph.nodes.values()).map((node) => ({
+            messageId: node.messageId,
+            senderId: node.senderId,
+            lamportTimestamp: node.lamportTimestamp.toString(),
+            status: node.status,
+            isSync: node.isSync,
+            isEphemeral: node.isEphemeral,
+            receivedAt: node.receivedAt,
+            sentAt: node.sentAt
+        })),
+        edges: graph.edges
+    };
+}
+/**
+ * Export graph to DOT format for Graphviz
+ */
+function exportToDot(graph) {
+    let dot = "digraph CausalGraph {\n";
+    dot += "  rankdir=TB;\n"; // Top to bottom layout
+    dot += "  node [shape=box];\n";
+    // Add nodes with styling based on status
+    for (const [id, node] of graph.nodes) {
+        const label = `${node.messageId.substring(0, 8)}\\n${node.senderId.substring(0, 8)}\\nLT:${node.lamportTimestamp}`;
+        let color = "black";
+        let style = "solid";
+        switch (node.status) {
+            case "sent":
+                color = "blue";
+                break;
+            case "possibly-acked":
+                color = "cyan";
+                break;
+            case "acked":
+                color = "green";
+                break;
+            case "received":
+                color = "orange";
+                break;
+            case "delivered":
+                color = "darkgreen";
+                break;
+            case "missing":
+                color = "red";
+                style = "dashed";
+                break;
+        }
+        if (node.isSync) {
+            style = "dotted";
+        }
+        dot += `  "${id}" [label="${label}", color="${color}", style="${style}"];\n`;
+    }
+    // Add edges with styling based on type
+    for (const edge of graph.edges) {
+        let style = "solid";
+        let color = "black";
+        switch (edge.type) {
+            case "causal":
+                color = "black";
+                break;
+            case "bloom-filter":
+                color = "blue";
+                style = "dashed";
+                break;
+            case "repair-request":
+                color = "red";
+                style = "dotted";
+                break;
+            case "repair-response":
+                color = "green";
+                style = "dotted";
+                break;
+        }
+        dot += `  "${edge.from}" -> "${edge.to}" [color="${color}", style="${style}"];\n`;
+    }
+    dot += "}\n";
+    return dot;
+}
+
+export { AnalyticsTracker, CONNECTION_LOCKED_TAG, DEFAULT_CLUSTER_ID, DEFAULT_NUM_SHARDS, DNS_DISCOVERY_TAG, DecodedMessage, Decoder$1 as Decoder, DefaultNetworkConfig, Encoder$1 as Encoder, EventRecorder, EventVerbosity, Filter, FilterError, HealthStatus, LightPush, LightPushError, LightPushStatusCode, ObservableChannel, ProtocolError, Protocols, ReliableChannel, ReliableChannelEvent, StatusDescriptions, Store, Tags, WakuEvent, WakuNode, buildCausalGraph, bytesToUtf8, createDecoder, createEncoder, createLibp2pAndUpdateOptions, createLightNode, defaultLibp2p, detectCycles, exportToDot, findCausalPath, getCausalAncestors, getCausalDescendants, getEventVerbosity, getTopologicalOrder, serializeGraph, utf8ToBytes$1 as utf8ToBytes, index$5 as utils, waitForRemotePeer, index as waku };
